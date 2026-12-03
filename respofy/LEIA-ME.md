@@ -1,6 +1,8 @@
 # Respofy · versão de leitura
 
-Link fixo: https://mariaisadora-prog.github.io/RPE-Sistema-Hostess-/respofy/
+Link fixo: https://mariaisadora-prog.github.io/respofy/ (repositório respofy, que carrega este arquivo)
+
+Não apagar esta pasta: o link do repositório respofy lê o `index.html` daqui.
 
 - `index.html`: página de leitura (Equipe, Reputação, Estrelas, Relatório + PDF). Sem login, sem gravação.
 - `template.html`: layout do Respofy com o marcador `__DADOS__`.
