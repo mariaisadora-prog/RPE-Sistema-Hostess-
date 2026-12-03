@@ -1,0 +1,2079 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Respofy · Leitura</title>
+</head>
+<body>
+<script>
+// Versão de leitura do Respofy: dados gravados neste arquivo, sem login e sem gravação.
+(() => {
+  const DADOS = __DADOS__;
+  const snap = name => { const docs = (DADOS[name] || []).map(x => ({ id: x.id, data: () => x.data })); return { docs, empty: !docs.length, metadata: { fromCache: false } }; };
+  const col = name => { const api = { orderBy: () => api, limit: () => api, where: () => api,
+      onSnapshot: fn => { setTimeout(() => fn(snap(name)), 0); return () => {}; },
+      doc: () => ({ update: async () => { throw { code: "read_only" }; }, set: async () => { throw { code: "read_only" }; } }) }; return api; };
+  const db = { collection: col, doc: () => ({ update: async () => { throw { code: "read_only" }; } }) };
+  const downloads = { save: async ({ filename, data }) => { const b = data instanceof Blob ? data : new Blob([data]); const u = URL.createObjectURL(b); const a = document.createElement("a"); a.href = u; a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); return { status: "saved" }; } };
+  window.claude = { use: async n => n === "db" ? db : n === "downloads" ? downloads : null };
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<style>
+/* VOICE work tool with an app's confidence
+   IDEA a music player's library: each restaurant is a "playlist" of reviews, the queue is what's waiting to be answered
+   PICTURE the queue of review cards, with the houses as tiles in a left library
+   COLOUR near-black ground, charcoal tiles, mint accent #2ee59d, coral for criticism, amber for waiting
+   TYPE Figtree 800 for titles, Figtree for text
+   LAYOUT laptop: sidebar (brand, nav, houses) + main panel with hero band and content; phone: main only, bottom tab bar */
+:root{color-scheme:dark;--bg:#121212;--side:#000;--surface:#181818;--surface2:#232323;--hover:#2a2a2a;--line:#2c2c2c;--fg:#fff;--muted:#b3b3b3;--accent:#2ee59d;--accent-ink:#04120b;--accent-soft:rgba(46,229,157,.16);--star:#f5c451;--crit:#ff7a7a;--crit-soft:rgba(255,122,122,.14);--ok:#2ee59d;--ok-soft:rgba(46,229,157,.14);--wait:#f5c451;--wait-soft:rgba(245,196,81,.14);--info:#7fb2ff;--info-soft:rgba(127,178,255,.14);--display:"Figtree",system-ui,sans-serif;--body:"Figtree",system-ui,sans-serif;--mono:"Figtree",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+#view-respostas,#view-avatar,#view-config,#me-card,#me-card-m{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--side);color:var(--fg);font:15px/1.5 var(--body);overflow:hidden}
+.app{display:grid;grid-template-columns:280px minmax(0,1fr);gap:8px;height:100%;padding:8px;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
+.side{display:flex;flex-direction:column;gap:8px;min-height:0}
+.side-block{background:var(--surface);border-radius:10px;padding:16px 12px}
+.brand{display:flex;align-items:center;gap:10px;font:800 22px/1 var(--display);letter-spacing:-.02em;padding:4px 8px 14px}
+.brand svg{width:30px;height:30px;flex:none}
+.nav{display:flex;flex-direction:column;gap:2px;border:0}
+.nav a{display:flex;align-items:center;gap:14px;color:var(--muted);text-decoration:none;font:700 15px/1 var(--display);padding:12px 10px;border-radius:8px;border:0;margin:0}
+.nav a svg{width:22px;height:22px;flex:none}
+.nav a:hover{color:var(--fg)}
+.nav a[aria-current="page"]{color:var(--fg);background:var(--surface2)}
+.nav a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lib{flex:1;overflow:auto}
+.lib h3{font:700 15px/1 var(--display);color:var(--muted);margin:2px 8px 12px;display:flex;align-items:center;gap:10px}
+.lib ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.lib li button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;align-items:center;width:100%;padding:8px;border-radius:8px;cursor:pointer}
+.lib li button:hover{background:var(--hover)}
+.lib li button[aria-pressed="true"]{background:var(--surface2)}
+.lib li button:focus-visible{outline:2px solid var(--accent)}
+.mono{width:48px;height:48px;border-radius:6px;display:grid;place-items:center;font:800 18px/1 var(--display);color:#fff}
+.lib .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lib .s{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lib .s b{color:var(--wait);font-weight:600}
+.main{background:var(--bg);border-radius:10px;overflow:auto;position:relative}
+.hero{padding:28px clamp(16px,3vw,32px) 22px;background:linear-gradient(180deg,#3a3a3a 0%,#262626 45%,var(--bg) 100%)}
+.hero .kick{font-size:14px;font-weight:700;color:#b3b3b3}
+.hero{position:relative}
+body.conta-casa .casa-filtro{display:none}
+.cfg-form textarea{width:100%;font:inherit;color:var(--fg);background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:12px;resize:vertical}
+.cfg-form textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.cfg-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+.cfg-item{background:var(--surface2);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.cfg-top{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cfg-top .who{color:var(--muted);font-size:12px;margin-left:auto}
+.cfg-item p{margin:0;white-space:pre-wrap}
+.cfg-btns{display:flex;gap:8px;justify-content:flex-end}
+.cfg-btns button{font:700 13px/1 var(--body);border-radius:999px;padding:8px 14px;cursor:pointer;border:0}
+.cfg-btns .ok{background:var(--accent);color:#04120b}
+.cfg-btns .del{background:transparent;color:var(--crit);box-shadow:inset 0 0 0 1px var(--crit)}
+.cfg-btns .neu{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+.cfg-btns button:disabled{opacity:.5;cursor:default}
+.cfg-casa-h{font-size:13px;font-weight:700;color:var(--muted);margin:12px 0 6px}
+.me-card{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.me-row{display:flex;align-items:center;gap:10px;min-width:0}
+.me-row img{width:40px;height:40px;border-radius:50%;flex:none;object-fit:cover}
+.me-txt{min-width:0;display:flex;flex-direction:column}
+.me-nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me-em{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me-role{align-self:flex-start;font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--accent-soft);color:var(--accent)}
+.me-out{display:flex;align-items:center;justify-content:center;gap:8px;font:600 13px/1 var(--body);color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:999px;padding:9px 12px;cursor:pointer}
+.me-out:hover{color:var(--fg);border-color:var(--muted)}
+.me-out svg{width:15px;height:15px}
+.me-mobile{display:none;border-top:1px solid rgba(255,255,255,.08);margin-top:8px;padding:12px 8px 4px}
+
+.lock{position:fixed;inset:0;z-index:50;background:#121212;display:grid;place-items:center;padding:24px}
+.lock-box{max-width:360px;text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center}
+.lock-box h2{margin:0;font:800 26px/1.1 var(--display)}
+.lock-box p{margin:0;color:var(--muted)}
+.lock-box button{font:700 15px/1 var(--body);background:var(--accent);color:#04120b;border:0;border-radius:999px;padding:13px 26px;cursor:pointer}
+.so-casa .rank th:first-child,.so-casa .rank td.pos{display:none}
+.acct{position:absolute;top:18px;right:clamp(16px,3vw,32px);z-index:6}
+.acct-btn{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.55);border:0;border-radius:999px;padding:4px 12px 4px 4px;color:var(--fg);font:700 14px/1 var(--body);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.acct-btn:hover{background:rgba(0,0,0,.75)}
+.acct-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.acct-mono{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:800 12px/1 var(--display);color:#fff;background:#2ee59d;box-shadow:0 0 0 2px #121212}
+.acct-mono.rpe,.acct-rpe{background:#2ee59d !important;color:#04120b !important}
+.acct-menu{position:absolute;right:0;top:calc(100% + 8px);width:300px;max-height:70vh;overflow:auto;background:#282828;border-radius:10px;padding:12px 8px;box-shadow:0 16px 40px rgba(0,0,0,.6)}
+.acct-menu .mono{border-radius:50% !important;width:44px;height:44px;font-size:15px}
+.acct-menu li button{grid-template-columns:44px minmax(0,1fr)}
+.acct-menu ul + ul{margin-top:2px;border-top:1px solid rgba(255,255,255,.08);padding-top:6px}
+@media (max-width:600px){.acct-name{display:none}.acct-btn{padding:4px}.acct-btn svg{display:none}.acct-menu{width:min(300px,calc(100vw - 32px))}}
+h1{font:800 clamp(34px,5vw,64px)/1.02 var(--display);letter-spacing:-.03em;margin:6px 0 8px}
+.sub{color:rgba(255,255,255,.78);margin:0;max-width:64ch;font-size:15px}
+.wrap{padding:8px clamp(16px,3vw,32px) 40px;display:flex;flex-direction:column;gap:24px;max-width:1240px}
+header{display:none}
+.eyebrow{font-size:13px;color:var(--muted);font-weight:500}
+h2{font:700 22px/1.2 var(--display);letter-spacing:-.01em;margin:0}
+.panel{background:transparent;border:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.panel-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px}
+.houses{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.house{background:var(--surface);border:0;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;transition:background .15s}
+.house:hover{background:var(--hover)}
+.house.pick{font:inherit;color:inherit;text-align:left;cursor:pointer;box-shadow:inset 0 0 0 2px transparent}
+.house.pick[aria-pressed="true"]{background:var(--surface2);box-shadow:inset 0 0 0 2px var(--accent)}
+.house.pick:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.house h3{font:700 16px/1.2 var(--display);margin:0}
+.metrics{display:flex;flex-wrap:wrap;gap:6px}
+.obs{color:var(--muted);font-size:14px;margin:0}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.p-wait{background:var(--wait-soft);color:var(--wait)}
+.p-ok{background:var(--ok-soft);color:var(--ok)}
+.p-crit{background:var(--crit-soft);color:var(--crit)}
+.p-info{background:var(--info-soft);color:var(--info)}
+.p-neutral{background:var(--surface2);color:var(--fg)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}
+.tab{font:600 14px/1 var(--body);border:0;background:var(--surface2);color:var(--fg);padding:9px 14px;border-radius:999px;cursor:pointer}
+.tab:hover{background:var(--hover)}
+.tab[aria-pressed="true"]{background:var(--fg);color:#000}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.note{font-size:13px;color:var(--muted)}
+label.note{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+select{appearance:none;font:600 14px/1 var(--body);padding:10px 34px 10px 14px;border-radius:999px;border:0;background:var(--surface2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23b3b3b3' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center;color:var(--fg);cursor:pointer}
+select:hover{background-color:var(--hover)}
+.list{display:flex;flex-direction:column;gap:10px}
+.card{background:var(--surface);border:0;border-radius:10px;padding:18px;display:grid;gap:14px;position:relative;transition:background .15s}
+.card:hover{background:#1d1d1d}
+.card.crit{box-shadow:inset 3px 0 0 var(--crit)}
+.card-top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.who{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.author{font-weight:700}
+.stars{color:var(--star);letter-spacing:1px;font-size:14px}
+.stars .off{color:#3a3a3a}
+.meta{color:var(--muted);font-size:13px}
+.review{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#e6e6e6}
+.reply-label{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+textarea{width:100%;min-height:110px;font:15px/1.5 var(--body);padding:12px 14px;border-radius:8px;border:1px solid transparent;background:var(--surface2);color:var(--fg);resize:vertical}
+textarea:focus{outline:none;border-color:var(--accent)}
+textarea[readonly]{opacity:.85}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.published{margin:0;white-space:pre-wrap;padding:12px;border-left:3px solid var(--ok);background:var(--ok-soft);border-radius:6px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{font:700 14px/1 var(--body);border-radius:999px;padding:12px 22px;cursor:pointer;border:1px solid #727272;background:transparent;color:var(--fg)}
+.btn:hover{border-color:var(--fg);transform:scale(1.03)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.ghost{border-color:transparent;color:var(--muted);padding-inline:10px}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+.trail{color:var(--muted);font-size:13px}
+.empty{text-align:center;color:var(--muted);padding:40px 16px;background:var(--surface);border-radius:10px}
+.banner{padding:12px 16px;border-radius:10px;background:var(--wait-soft);color:var(--wait);font-size:14px;font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--surface);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.kpi b{font:800 30px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.kpi span{color:var(--muted);font-size:13px}
+.table-wrap{overflow-x:auto;background:var(--surface);border-radius:10px;padding:6px 8px}
+table.rank{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:560px}
+.rank th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:10px;border-bottom:1px solid var(--line)}
+.rank td{padding:10px;border-bottom:0;vertical-align:top}
+.rank tr:hover td{background:var(--hover)}
+.rank .pos{color:var(--muted);width:32px}
+.rank .name{font-weight:700}
+.rank .role{color:var(--muted);font-size:13px}
+.bar{height:6px;border-radius:3px;background:#3a3a3a;overflow:hidden;min-width:80px;margin-top:7px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.delta-up{color:var(--ok);font-size:13px}
+.rank tr.click{cursor:pointer}
+.person{display:flex;gap:12px;align-items:flex-start}
+.avatar{width:40px;height:40px;border-radius:6px;flex:none;display:grid;place-items:center;font:800 14px/1 var(--display);color:#fff;object-fit:cover;background:var(--surface2)}
+@media (max-width:600px){.avatar{width:32px;height:32px;font-size:12px}}
+.rank.rep td{vertical-align:middle}
+@media (max-width:600px){.rank.rep{min-width:0}.rank.rep .hide-m{display:none}.rank.rep .casa .mono{display:none}}
+.rank tr.sel td{background:var(--surface2)}
+.rank .casa{display:flex;align-items:center;gap:12px}
+.rank .casa .mono{width:36px;height:36px;font-size:14px;flex:none}
+.rank .nota{font:800 20px/1 var(--display);font-variant-numeric:tabular-nums}
+.rank .nota small{font:600 12px/1 var(--body,inherit);color:var(--wait);margin-left:3px}
+.delta-down{color:var(--crit);font-size:13px}
+.delta-flat{color:var(--muted);font-size:13px}
+details.quotes summary{cursor:pointer;color:var(--accent);font-size:13px}
+details.quotes ul{margin:8px 0 0;padding-left:18px;font-size:14px;display:grid;gap:4px}
+.quote-list{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.quote-list li{background:var(--surface);border-radius:8px;padding:12px 14px;border-left:3px solid var(--line)}
+.quote-list li.neg{border-left-color:var(--crit)}
+.quote-list .meta{display:block;margin-bottom:4px}
+.two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.two-col>.panel{background:var(--surface);border-radius:10px;padding:16px}
+.big{font:800 34px/1 var(--display);font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:8px}
+.big small{font:500 13px var(--body);color:var(--muted)}
+.stat-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat-row div{display:flex;flex-direction:column}
+.stat-row b{font:700 18px var(--display);font-variant-numeric:tabular-nums}
+.stat-row span{color:var(--muted);font-size:12px;line-height:1.3}
+.hbars{display:grid;gap:10px}
+.hbar{display:grid;grid-template-columns:minmax(96px,150px) 1fr 44px;gap:10px;align-items:center;font-size:14px}
+.hbar .track{height:8px;border-radius:4px;background:#3a3a3a;overflow:hidden}
+.hbar .track i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+.hbar.neg .track i{background:var(--crit)}
+.hbar .num{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.hbar-group details summary{list-style:none;cursor:pointer}
+.hbar-group details summary::-webkit-details-marker{display:none}
+.hbar-group details ul{margin:6px 0 4px;padding-left:18px;font-size:13px;color:var(--muted);display:grid;gap:4px}
+.trend{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(44px,1fr);gap:6px;align-items:end;overflow-x:auto;padding:14px;background:var(--surface);border-radius:10px}
+.wk{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:44px}
+.wk .col{width:100%;max-width:30px;background:#2c2c2c;border-radius:4px 4px 0 0;display:flex;align-items:flex-end;height:120px}
+.wk .col i{display:block;width:100%;background:var(--accent);border-radius:4px 4px 0 0}
+.wk .col i.crit{background:var(--crit);border-radius:0}
+.wk .avg{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.wk .avg.low{color:var(--crit)}
+.wk .lbl{font-size:11px;color:var(--muted);white-space:nowrap}
+.wk .n{font-size:11px;color:var(--muted)}
+button.wk{font:inherit;color:inherit;background:none;border:0;padding:4px 0;border-radius:6px;cursor:pointer}
+button.wk:hover{background:var(--hover)}
+button.wk[aria-pressed="true"]{background:var(--surface2);box-shadow:inset 0 0 0 2px var(--accent)}
+.av-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.av-card{background:var(--surface);border-radius:10px;padding:14px;display:flex;gap:12px;align-items:flex-start}
+.av-pic{width:72px;height:72px;border-radius:8px;flex:none;display:grid;place-items:center;font:800 24px/1 var(--display);color:#fff;object-fit:cover;background:var(--surface2)}
+.av-info{min-width:0;display:flex;flex-direction:column;gap:3px}
+.av-info .nm{font-weight:700}
+.av-info .fn,.av-info .al{color:var(--muted);font-size:13px}
+.av-info .ct{font-size:13px}
+.av-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.av-actions button{font:inherit;font-size:12px;font-weight:700;border:0;border-radius:999px;padding:6px 12px;cursor:pointer;background:var(--surface2);color:var(--fg)}
+.av-actions button.pri{background:var(--accent);color:#04120b}
+.av-actions button.dang{background:transparent;color:var(--crit);box-shadow:inset 0 0 0 1px var(--crit)}
+.av-actions button:disabled{opacity:.5;cursor:default}
+.av-house{grid-column:1/-1;margin:10px 0 0;font-size:15px;color:var(--muted);font-weight:700}
+#avatar-q{font:600 14px/1 var(--body);padding:10px 14px;border-radius:999px;border:0;background:var(--surface2);color:var(--fg);width:200px}
+#avatar-q:focus-visible{outline:2px solid var(--accent)}
+.as-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.as-row:first-child{border-top:0}
+.as-row .q{color:var(--muted);font-size:13px}
+.as-row button{font:inherit;font-size:13px;font-weight:700;border:0;border-radius:999px;padding:8px 14px;cursor:pointer;background:var(--accent);color:#04120b}
+.as-row button:disabled{opacity:.5;cursor:default}
+@media (max-width:600px){.as-row{grid-template-columns:1fr}}
+.podios{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.podio{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:end;margin-top:6px}
+.pd{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;min-width:0}
+.pd .mono{width:52px;height:52px;font-size:18px}
+.pd .nm{font-weight:700;font-size:14px;line-height:1.25}
+.pd .nt{font:800 26px/1 var(--display);font-variant-numeric:tabular-nums}
+.pd .nt small{font-size:15px;color:var(--star);margin-left:2px}
+.pd .tt{font-size:12px;color:var(--muted)}
+.pd .step{width:100%;border-radius:8px 8px 0 0;display:flex;align-items:flex-start;justify-content:center;padding-top:10px;font:800 22px/1 var(--display);color:#121212}
+.pd.p1 .step{height:120px;background:#f5c451}
+.pd.p2 .step{height:88px;background:#c9ced6}
+.pd.p3 .step{height:64px;background:#c98a4b}
+.pd .dl{font-size:12px}
+.pod-rest{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.pod-rest li{display:flex;align-items:center;gap:12px;padding:8px 10px;background:var(--surface2);border-radius:8px}
+.pod-rest .pos{width:26px;color:var(--muted);font-weight:700}
+.pod-rest .mono{width:32px;height:32px;font-size:12px}
+.pod-rest .grow{flex:1;min-width:0}
+.pod-rest .nt{font-weight:800;font-variant-numeric:tabular-nums}
+.est-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.est-card{background:var(--surface);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.est-card h2{margin:0;font-size:18px}
+.pd .av{width:56px;height:56px;border-radius:8px;object-fit:cover;display:grid;place-items:center;font:800 18px/1 var(--display);color:#fff}
+.pd.p1 .av{width:68px;height:68px;font-size:22px;box-shadow:0 0 0 3px #f5c451}
+.pd.p2 .av{box-shadow:0 0 0 3px #c9ced6}
+.pd.p3 .av{box-shadow:0 0 0 3px #c98a4b}
+.pd .cit{font:800 22px/1 var(--display);font-variant-numeric:tabular-nums}
+.pd .cit small{font:600 12px/1 var(--body);color:var(--muted);margin-left:3px}
+.pd .fn{font-size:12px;color:var(--muted)}
+.pd .tie-av{background:var(--surface2);color:var(--fg);font-size:22px}
+.pd.p1 .tie-av{color:#f5c451}.pd.p2 .tie-av{color:#c9ced6}.pd.p3 .tie-av{color:#c98a4b}
+.pod-rest li.lug1{box-shadow:inset 4px 0 0 #f5c451;background:rgba(245,196,81,.12)}
+.pod-rest li.lug2{box-shadow:inset 4px 0 0 #c9ced6;background:rgba(201,206,214,.12)}
+.pod-rest li.lug3{box-shadow:inset 4px 0 0 #c98a4b;background:rgba(201,138,75,.14)}
+.pod-rest li.lug1 .pos{color:#f5c451}.pod-rest li.lug2 .pos{color:#c9ced6}.pod-rest li.lug3 .pos{color:#c98a4b}
+.pd .tie{white-space:nowrap;font-size:11px;font-weight:700;color:#121212;background:var(--star);border-radius:999px;padding:3px 8px}
+.kpi-link{font:inherit;color:inherit;text-align:left;border:0;cursor:pointer;box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 2px 6px rgba(0,0,0,.35);transition:background .15s}
+.kpi-link:hover{background:var(--hover)}
+.kpi-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#zero-title,#staff-title,#neg-title{scroll-margin-top:16px}
+.rel-pdf{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font:600 13px/1 var(--body);color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:999px;padding:8px 12px;cursor:pointer}
+.rel-pdf svg{width:15px;height:15px}
+.rel-pdf:hover{color:var(--fg);border-color:var(--muted)}
+.rel-pdf:disabled{opacity:.5;cursor:default}
+.rel-house{background:var(--surface);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:14px;margin-bottom:16px}
+.rel-head{display:flex;align-items:center;gap:12px}
+.rel-head .mono{width:40px;height:40px;font-size:15px}
+.rel-head h2{margin:0;font-size:20px}
+.rel-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:700px){.rel-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rel-stat{background:var(--surface2);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.rel-stat b{font:800 22px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.rel-stat span{font-size:12px;color:var(--muted)}
+.rel-stat .dl{font-size:12px}
+.rel-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.rel-cols h3{margin:0 0 6px;font-size:14px;color:var(--muted);font-weight:700}
+.rel-cols ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.rel-cols li{font-size:14px}
+.rel-cols li .q{color:var(--muted);font-size:13px}
+.rel-crit{border-left:3px solid var(--crit);padding-left:10px}
+.rel-split{display:flex;gap:6px;margin-top:4px;flex-wrap:wrap}
+.rel-split i,.rel-plat{font-style:normal;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px}
+.rel-split .pg,.rel-plat.pg{background:var(--info-soft);color:var(--info)}
+.rel-split .pt,.rel-plat.pt{background:var(--ok-soft);color:var(--ok)}
+.rel-plat{margin-right:8px;display:inline-block}
+.rel-temas{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.rel-temas-t{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.rel-chips{display:flex;flex-wrap:wrap;gap:6px}
+.rel-chip{display:inline-flex;align-items:center;gap:7px;background:var(--crit-soft);color:var(--fg);border-radius:999px;padding:5px 12px 5px 5px;font-size:13px;font-weight:600}
+.rel-chip b{min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--crit);color:#121212;display:grid;place-items:center;font:800 12px/1 var(--display)}
+.rel-top{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rel-top li{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--surface2);border-radius:10px}
+.rel-top .rt-pos{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 13px/1 var(--display);color:#121212;flex:none}
+.rel-top .rt1 .rt-pos{background:#f5c451}.rel-top .rt2 .rt-pos{background:#c9ced6}.rel-top .rt3 .rt-pos{background:#c98a4b}
+.rel-top .rt1{border-left:3px solid #f5c451}.rel-top .rt2{border-left:3px solid #c9ced6}.rel-top .rt3{border-left:3px solid #c98a4b}
+.rel-top .rt-av{width:38px;height:38px;border-radius:8px;flex:none;display:grid;place-items:center;font:800 14px/1 var(--display);color:#fff;object-fit:cover}
+.rel-top .rt-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.rel-top .rt-nm{font-weight:700}
+.rel-top .rt-fn{font-size:12px;color:var(--muted)}
+.rel-top .rt-q{font-size:12px;color:var(--muted);white-space:nowrap}
+.rel-top .rt-q b{font:800 18px/1 var(--display);color:var(--fg);margin-right:3px}
+.zero-house{margin-top:8px}
+.zero-house summary{cursor:pointer;font-weight:700;padding:12px 16px;list-style:none;background:var(--surface2);border-radius:10px;box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 2px 6px rgba(0,0,0,.35);transition:background .15s,box-shadow .15s}
+.zero-house summary::-webkit-details-marker{display:none}
+.zero-house summary::marker{content:""}
+.zero-house summary:hover{background:var(--hover)}
+.zero-house summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.zero-house[open] summary{box-shadow:inset 0 0 0 2px var(--accent),0 2px 6px rgba(0,0,0,.35)}
+.zero-house .chips{padding:10px 4px 2px}
+.zero-house summary span{color:var(--muted);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.chip{background:var(--surface2);border-radius:999px;padding:5px 11px;font-size:13px}
+.chip small{color:var(--muted);margin-left:4px}
+.week-detail[hidden]{display:none}
+.week-detail{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;margin-top:10px;padding:12px 16px;background:var(--surface);border-radius:10px}
+.week-detail .wd-pos{color:var(--accent);font-weight:700}
+.week-detail .wd-neg{color:var(--crit);font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--crit-soft);color:var(--crit);margin-right:4px}
+.tabbar{display:none !important}
+.side-toggle{margin-left:auto;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:var(--muted);cursor:pointer;transition:background .15s,color .15s}
+.side-toggle:hover{background:var(--surface2);color:var(--fg)}
+.side-toggle:focus-visible,.menu-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.menu-btn{display:none;position:absolute;top:16px;left:16px;z-index:6;width:40px;height:40px;place-items:center;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:var(--fg);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.side-backdrop{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.6)}
+.app{transition:grid-template-columns .2s ease}
+.app.colapsado{grid-template-columns:76px minmax(0,1fr)}
+.colapsado .lbl,.colapsado .me-txt,.colapsado .me-role{display:none}
+.colapsado .brand{flex-direction:column;gap:12px;padding:4px 0 14px}
+.colapsado .side-toggle{margin:0}
+.colapsado .side-toggle svg{transform:scaleX(-1)}
+.colapsado .nav a{justify-content:center;padding:12px 0}
+.colapsado .side-block{padding:16px 8px}
+.colapsado .me-row{justify-content:center}
+.colapsado .me-out{font-size:0;padding:9px;gap:0}
+.colapsado .me-out svg{width:16px;height:16px}
+@media (max-width:860px){
+.app{grid-template-columns:minmax(0,1fr);padding:0;gap:0}
+.side{position:fixed;top:0;bottom:0;left:0;width:min(300px,86vw);z-index:40;padding:8px;background:var(--side);transform:translateX(-105%);transition:transform .25s ease;box-shadow:12px 0 40px rgba(0,0,0,.6)}
+body.menu-open .side{transform:none}
+.side-toggle svg{transform:none !important}
+.main{border-radius:0}
+.menu-btn{display:grid}
+.hero{padding-top:70px}
+.houses{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:600px){table{font-size:13px}.rank th,.rank td{padding:6px 4px}.btn{padding:11px 18px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.btn:hover{transform:none}}
+</style>
+
+<div class="side-backdrop" id="side-backdrop" hidden></div>
+<div class="app" id="app">
+<aside class="side">
+ <div class="side-block">
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#2ee59d"/><path d="M9 11.5h14v8H14l-5 4z" fill="#04120b"/><path d="M12.5 14.5h7M12.5 17h4.5" stroke="#2ee59d" stroke-width="1.6" stroke-linecap="round"/></svg><span class="lbl">Respofy</span><button type="button" class="side-toggle" id="side-toggle" aria-label="Recolher o menu" title="Recolher o menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path d="M15 10l-2 2 2 2"/></svg></button></div>
+  <nav class="nav" aria-label="Seções">
+   <a href="#equipe" id="nav-equipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3 3 0 0 1 0 6M18 14.5c2 .8 3 2.8 3 5.5"/></svg><span class="lbl">Equipe</span></a>
+   <a href="#reputacao" id="nav-reputacao"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M8 15l4-5 3 3 5-6"/></svg><span class="lbl">Reputação</span></a>
+   <a href="#estrelas" id="nav-estrelas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><span class="lbl">Estrelas</span></a>
+   <a href="#relatorio" id="nav-relatorio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/></svg><span class="lbl">Relatório</span></a>
+  </nav>
+ </div>
+ <div class="side-block me-card" id="me-card" hidden></div>
+</aside>
+<main class="main" id="main">
+ <div class="hero">
+  <button type="button" class="menu-btn" id="menu-btn" aria-label="Abrir o menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <div class="acct">
+   <button type="button" id="acct-btn" class="acct-btn" aria-haspopup="true" aria-expanded="false" title="Suas casas"><span id="acct-mono" class="acct-mono">RPE</span><span id="acct-name" class="acct-name">Todas as casas</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+   <div id="acct-menu" class="acct-menu lib" hidden>
+    <h3>Suas casas</h3>
+    <ul><li><button type="button" id="acct-all"><span class="mono acct-rpe">RPE</span><span><div class="t">Todas as casas</div><div class="s">Grupo RPE</div></span></button></li></ul>
+    <ul id="lib-casas"><li class="obs" style="padding:8px">Carregando…</li></ul>
+    <div class="me-card me-mobile" id="me-card-m" hidden></div>
+   </div>
+  </div>
+  <div class="kick">Google e Tripadvisor · versão de leitura · dados de __QUANDO__</div>
+  <h1 id="view-title">Respostas</h1>
+  <p class="sub" id="view-sub">Todo dia às 9h o Claude lê as avaliações sem resposta de cada casa e sugere um texto. Revise, ajuste e aprove aqui.</p>
+ </div>
+<div class="wrap">
+<div id="banner" class="banner" hidden></div>
+
+  <div id="view-reputacao" hidden style="display:flex;flex-direction:column;gap:20px">
+    <div class="filters">
+      <label class="note">Plataforma
+        <select id="rep-plat"></select>
+      </label>
+      <label class="note">Período
+        <select id="rep-period"></select>
+      </label>
+      <label class="note casa-filtro">Casa
+        <select id="rep-house"></select>
+      </label>
+    </div>
+    <div class="kpis" id="rep-kpis"></div>
+    <section aria-labelledby="rep-rank-title" style="display:flex;flex-direction:column;gap:10px">
+      <div class="panel-head" id="rep-rank-head"><h2 id="rep-rank-title">Ranking das casas</h2><span class="eyebrow">clique numa casa para filtrar</span></div>
+      <div class="table-wrap" id="rep-houses"><p class="obs">Carregando a reputação das casas…</p></div>
+    </section>
+    <div class="two-col">
+      <section class="panel" aria-labelledby="rep-themes-title">
+        <div class="panel-head">
+          <h2 id="rep-themes-title">Do que as críticas falam</h2>
+          <span class="eyebrow" id="rep-themes-sub"></span>
+        </div>
+        <p class="note">Avaliações de 1 a 3 estrelas, por assunto. Uma avaliação pode tocar em mais de um assunto.</p>
+        <div id="rep-themes" class="hbars"></div>
+      </section>
+      <section class="panel" aria-labelledby="rep-dist-title">
+        <div class="panel-head">
+          <h2 id="rep-dist-title">Distribuição das notas</h2>
+          <span class="eyebrow" id="rep-dist-sub"></span>
+        </div>
+        <div id="rep-dist" class="hbars"></div>
+      </section>
+    </div>
+    <section class="panel" aria-labelledby="rep-trend-title">
+      <div class="panel-head">
+        <h2 id="rep-trend-title">Semanal</h2>
+        <span class="eyebrow">volume de avaliações e média de estrelas</span>
+      </div>
+      <div id="rep-trend" class="trend"></div>
+    </section>
+    <section class="panel" aria-labelledby="rep-crit-title">
+      <div class="panel-head">
+        <h2 id="rep-crit-title">Críticas no período</h2>
+        <span class="eyebrow" id="rep-crit-sub"></span>
+      </div>
+      <ul class="quote-list" id="rep-crit"></ul>
+    </section>
+    <p class="note" id="rep-note"></p>
+  </div>
+
+  <div id="view-equipe" hidden style="display:flex;flex-direction:column;gap:20px">
+    <div class="filters">
+      <div class="filters" style="gap:10px">
+        <label class="note">Mês
+          <select id="month-tabs"></select>
+        </label>
+        <label class="note">Plataforma
+          <select id="staff-plat"><option value="">Todas</option><option value="google">Google</option><option value="tripadvisor">Tripadvisor</option></select>
+        </label>
+        <label class="note casa-filtro">Casa
+          <select id="staff-house"></select>
+        </label>
+      </div>
+    </div>
+    <section class="panel" aria-labelledby="staff-title">
+      <div class="panel-head">
+        <h2 id="staff-title">Ranking da equipe</h2>
+        <span class="eyebrow" id="staff-sub"></span>
+      </div>
+      <div class="kpis" id="staff-kpis"></div>
+      <div class="table-wrap"><table class="rank" id="staff-table"><tbody><tr><td class="obs">Carregando menções…</td></tr></tbody></table></div>
+      <p class="note" id="staff-note"></p>
+    </section>
+    <section class="panel" aria-labelledby="zero-title">
+      <div class="panel-head"><h2 id="zero-title">Sem menção no período</h2><span class="eyebrow" id="zero-sub"></span></div>
+      <p class="note">Pessoas da lista do RH que não foram citadas pelo nome em nenhuma avaliação do mês e da plataforma escolhidos.</p>
+      <div id="zero-list"><p class="obs">Carregando…</p></div>
+    </section>
+    <section class="panel" aria-labelledby="neg-title">
+      <h2 id="neg-title">Críticas ao atendimento</h2>
+      <ul class="quote-list" id="staff-neg"></ul>
+    </section>
+  </div>
+
+  <div id="view-respostas" style="display:flex;flex-direction:column;gap:28px">
+  <section class="panel" aria-label="Status das casas">
+    <div class="panel-head">
+      <span class="eyebrow" id="round-date">aguardando a primeira rodada</span>
+    </div>
+    <div class="houses" id="houses">
+      <p class="obs">O panorama por casa aparece aqui depois da primeira rodada das 9h.</p>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:14px" aria-label="Fila de respostas">
+    <div class="filters">
+      <div class="filters" style="gap:10px">
+        <label class="note">Situação
+          <select id="tabs"></select>
+        </label>
+        <label class="note">Plataforma
+          <select id="plat-filter"><option value="">Todas</option><option value="google">Google</option><option value="tripadvisor">Tripadvisor</option></select>
+        </label>
+        <label class="note casa-filtro">Casa
+          <select id="house-filter"><option value="">Todas</option></select>
+        </label>
+      </div>
+    </div>
+    <div class="list" id="list">
+      <div class="empty">Carregando as respostas…</div>
+    </div>
+  </section>
+  </div>
+  <div id="view-estrelas" hidden style="display:flex;flex-direction:column;gap:20px">
+    <div class="filters">
+      <label class="note">Período
+        <select id="est-period"></select>
+      </label>
+      <label class="note">Plataforma
+        <select id="est-plat"><option value="">Todas</option><option value="google">Google</option><option value="tripadvisor">Tripadvisor</option></select>
+      </label>
+      <label class="note casa-filtro">Casa
+        <select id="est-house"><option value="">Todas</option></select>
+      </label>
+    </div>
+    <div id="est-body"><p class="obs">Carregando…</p></div>
+    <p class="note" id="est-note"></p>
+  </div>
+  <div id="view-relatorio" hidden style="display:flex;flex-direction:column;gap:20px">
+    <div class="filters">
+      <label class="note">Período
+        <select id="rel-week"></select>
+      </label>
+      <label class="note casa-filtro">Casa
+        <select id="rel-house"><option value="">Todas</option></select>
+      </label>
+      <button type="button" class="rel-pdf" id="rel-pdf" title="Baixar o relatório em PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>PDF</button>
+    </div>
+    <p class="note" id="rel-msg" hidden></p>
+    <div id="rel-body"><p class="obs">Carregando…</p></div>
+    <p class="note" id="rel-note"></p>
+  </div>
+  <div id="view-config" hidden style="display:flex;flex-direction:column;gap:20px">
+    <section class="panel cfg-form" aria-labelledby="cfg-new-title">
+      <h2 id="cfg-new-title">Enviar uma sugestão</h2>
+      <p class="note">Use para ajustar o tom de voz das respostas de uma casa, apontar dados que faltam nas páginas ou sugerir qualquer melhoria. O proprietário decide o que vira regra.</p>
+      <div class="filters">
+        <label class="note">Casa <select id="cfg-casa"></select></label>
+        <label class="note">Tipo <select id="cfg-tipo"><option value="tom">Tom de voz das respostas</option><option value="dado">Dados que faltam nas páginas</option><option value="outro">Outra sugestão</option></select></label>
+      </div>
+      <textarea id="cfg-texto" rows="4" maxlength="1500" placeholder="Ex.: no Bam Bam, fechar as respostas com uma palavra em francês e nunca usar &quot;delícia&quot;."></textarea>
+      <div class="cfg-actions"><span class="note" id="cfg-msg"></span><button type="button" class="btn primary" id="cfg-enviar">Enviar sugestão</button></div>
+    </section>
+    <section class="panel" aria-labelledby="cfg-reg-title">
+      <div class="panel-head"><h2 id="cfg-reg-title">Regras em uso</h2><span class="eyebrow" id="cfg-reg-sub"></span></div>
+      <p class="note">Sugestões vinculadas pela proprietária. A rodada diária segue estas regras ao escrever as respostas e ao montar a página.</p>
+      <div id="cfg-regras"><p class="obs">Carregando…</p></div>
+    </section>
+    <section class="panel" aria-labelledby="cfg-pend-title">
+      <div class="panel-head"><h2 id="cfg-pend-title">Sugestões recebidas</h2><span class="eyebrow" id="cfg-pend-sub"></span></div>
+      <div id="cfg-pend"><p class="obs">Carregando…</p></div>
+    </section>
+  </div>
+  <div id="view-avatar" hidden style="display:flex;flex-direction:column;gap:20px">
+    <div class="filters">
+      <label class="note casa-filtro">Casa
+        <select id="avatar-house"><option value="">Todas</option></select>
+      </label>
+      <label class="note">Buscar
+        <input id="avatar-q" type="search" placeholder="Nome" autocomplete="off">
+      </label>
+    </div>
+    <p class="note" id="avatar-perm" hidden></p>
+    <div class="av-grid" id="avatar-grid"><p class="obs">Carregando a equipe…</p></div>
+    <section class="panel" aria-labelledby="avatar-assoc-title" id="avatar-assoc-box">
+      <div class="panel-head"><h2 id="avatar-assoc-title">Nomes a associar</h2><span class="eyebrow" id="avatar-assoc-sub"></span></div>
+      <p class="note">Nomes citados nas avaliações que ainda não estão ligados com certeza a uma pessoa cadastrada. Escolha a pessoa e confirme: a menção passa a contar para ela no Ranking da equipe.</p>
+      <div id="avatar-assoc"></div>
+    </section>
+  </div>
+</div>
+</main>
+<nav class="tabbar" aria-label="Seções"><a href="#equipe" data-v="equipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3 3 0 0 1 0 6M18 14.5c2 .8 3 2.8 3 5.5"/></svg>Equipe</a><a href="#reputacao" data-v="reputacao"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M8 15l4-5 3 3 5-6"/></svg>Reputação</a><a href="#estrelas" data-v="estrelas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>Estrelas</a><a href="#relatorio" data-v="relatorio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/></svg>Relatório</a></nav>
+</div>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const el = (tag, attrs, ...kids) => {
+    const n = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") n.className = v; else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) n.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids) if (c != null) n.append(c);
+    return n;
+  };
+  const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+  const monthLabel = m => { const [y, mm] = m.split("-"); return MESES[Number(mm) - 1] + " " + y; };
+  const prevMonth = m => { let [y, mm] = m.split("-").map(Number); mm--; if (!mm) { mm = 12; y--; } return y + "-" + String(mm).padStart(2, "0"); };
+  const fmtDay = (iso, prec) => { const [y, m, d] = iso.split("-"); return (prec === "semana" ? "semana de " : "") + d + "/" + m; };
+
+  // ---- navegação por hash ----
+  function route() {
+    const v = location.hash === "#equipe" ? "equipe" : location.hash === "#reputacao" ? "reputacao" : location.hash === "#avatar" ? "avatar" : location.hash === "#estrelas" ? "estrelas" : location.hash === "#relatorio" ? "relatorio" : location.hash === "#reputacao" ? "reputacao" : "reputacao";
+    $("view-config").hidden = v !== "config";
+
+    $("view-relatorio").hidden = v !== "relatorio";
+    $("nav-relatorio").setAttribute("aria-current", v === "relatorio" ? "page" : "false");
+    $("view-estrelas").hidden = v !== "estrelas";
+    $("nav-estrelas").setAttribute("aria-current", v === "estrelas" ? "page" : "false");
+    $("view-avatar").hidden = v !== "avatar";
+
+    $("view-equipe").hidden = v !== "equipe";
+    $("view-reputacao").hidden = v !== "reputacao";
+    $("view-respostas").hidden = v !== "respostas";
+    $("nav-equipe").setAttribute("aria-current", v === "equipe" ? "page" : "false");
+    $("nav-reputacao").setAttribute("aria-current", v === "reputacao" ? "page" : "false");
+    const T={respostas:["Respostas","Todo dia às 9h o Claude lê as avaliações sem resposta de cada casa e sugere um texto. Revise, ajuste e aprove aqui."],equipe:["Equipe","Quem os clientes elogiam e criticam pelo nome, mês a mês."],reputacao:["Reputação","Nota, volume e assuntos das críticas em cada plataforma."],estrelas:["Estrelas","Pódio da equipe: quem mais foi elogiado pelo nome nas avaliações de cada casa."],relatorio:["Relatório","O que aconteceu em cada casa no período: notas, avaliações, críticas, respostas e equipe."],config:["Configurações","Sugestões e regras que ajustam o Respofy e o tom de voz de cada casa."],avatar:["Avatar","Fotos da equipe cadastrada e os nomes com que cada pessoa aparece nas avaliações."]};
+    $("view-title").textContent=T[v][0]; $("view-sub").textContent=T[v][1];
+    document.querySelectorAll(".tabbar a").forEach(a=>a.classList.toggle("on",a.dataset.v===v));
+    const mn=$("main"); if(mn) mn.scrollTop=0;
+
+  }
+  window.addEventListener("hashchange", route); route();
+
+  let monthDocs = [], roster = {}, month = "", house = "";
+
+  function itemsFor(m, h) {
+    const out = [];
+    const sp = $("staff-plat") ? $("staff-plat").value : "";
+    const pOf = it => (it.plataforma === "tripadvisor" || it.origem === "tripadvisor") ? "tripadvisor" : "google";
+    for (const d of monthDocs) if (d.mes === m && (!h || d.casa === h)) for (const it of (d.itens || [])) if (!sp || pOf(it) === sp) out.push(Object.assign({ casa: d.casa, _plat: pOf(it) }, it));
+    return out;
+  }
+  const nomeDe = it => {
+    if (it.funcionario) return it.funcionario;
+    if (it.nome_provisorio) return it.nome_provisorio;
+    const n = String(it.nome_citado || "").replace(/["“”]/g, "").trim();
+    return !n || /sem nome/i.test(n) ? "" : n;
+  };
+  function tally(items) {
+    const map = new Map();
+    for (const it of items) {
+      const nm = nomeDe(it);
+      if (!nm) continue;
+      const k = it.casa + "|" + nm;
+      const r = map.get(k) || { casa: it.casa, nome: nm, funcao: it.funcionario ? (it.funcao || "") : "", pos: 0, neg: 0, soNome: 0, quotes: [] };
+      if (it.sentimento === "negativo") r.neg++; else r.pos++;
+      if (it.so_nome) r.soNome++;
+      if (!it.so_nome && r.quotes.length < 4) r.quotes.push(it.trecho);
+      map.set(k, r);
+    }
+    return [...map.values()].sort((a, b) => (b.pos - b.neg) - (a.pos - a.neg) || a.nome.localeCompare(b.nome));
+  }
+
+  function render() {
+    const months = [...new Set(monthDocs.map(d => d.mes))].sort().reverse();
+    if (!months.includes(month)) month = months[0] || "";
+    const mt = $("month-tabs"); mt.replaceChildren();
+    for (const m of months) mt.append(el("option", { value: m, text: monthLabel(m) }));
+    mt.value = month;
+
+    const houses = [...new Set(monthDocs.map(d => d.casa))].sort();
+    const sel = $("staff-house"); const cur = sel.value;
+    sel.replaceChildren(el("option", { value: "", text: "Todas" }), ...houses.map(h => el("option", { value: h, text: h })));
+    if (cur && !houses.includes(cur)) sel.append(el("option", { value: cur, text: cur }));
+    sel.value = cur || ""; house = sel.value;
+
+    const tbody = el("tbody");
+    const table = $("staff-table"); table.replaceChildren();
+    if (!month) { table.append(el("tbody", null, el("tr", null, el("td", { class: "obs", text: "Ainda não há menções registradas. A rodada diária passa a registrar os funcionários citados." })))); return; }
+
+    const items = itemsFor(month, house);
+    const prevRows = tally(itemsFor(prevMonth(month), house));
+    const prevMap = new Map(prevRows.map(r => [r.casa + "|" + r.nome, r.pos - r.neg]));
+    const rows = tally(items);
+    const named = items.filter(i => nomeDe(i));
+    const negAll = items.filter(i => i.sentimento === "negativo");
+    const pending = monthDocs.some(d => d.mes === month && d.origem_parcial);
+
+    const spv = $("staff-plat").value;
+    $("staff-sub").textContent = "";
+    const k = $("staff-kpis"); k.replaceChildren();
+    const kpi = (n, t, alvo, id) => k.append(el("button", { type: "button", class: "kpi kpi-link", title: "Ir para a lista", onclick: () => { const a = $(alvo); if (a) a.scrollIntoView({ behavior: "smooth", block: "start" }); } }, el("b", { id: id || null, text: String(n) }), el("span", { text: t })));
+    kpi("–", "sem menção no período", "zero-title", "kpi-zero");
+    kpi(rows.length, "pessoas citadas", "staff-title");
+    kpi(negAll.length, "críticas ao atendimento", "neg-title");
+
+    table.append(el("thead", null, el("tr", null,
+      el("th", { text: "#" }), el("th", { text: "Funcionário" }), el("th", { text: "Casa" }),
+      el("th", { text: "Elogios" }), el("th", { text: "Críticas" }), el("th", { text: "" }), el("th", { text: "vs. mês anterior" }))));
+    const max = Math.max(1, ...rows.map(r => r.pos));
+    const AVCOL = { "Bam Bam Café": "#a3243b", "Mamma Gorda": "#b4532a", "Mercearia Amauri": "#2f6b8f", "Mercearia Campos": "#4b7a33", "Nami Gastrobar": "#1f7a7a" };
+    rows.forEach((r, i) => {
+      const score = r.pos - r.neg, before = prevMap.get(r.casa + "|" + r.nome);
+      let delta;
+      if (before == null) delta = el("span", { class: "delta-flat", text: "novo no ranking" });
+      else if (score > before) delta = el("span", { class: "delta-up", text: "▲ " + (score - before) });
+      else if (score < before) delta = el("span", { class: "delta-down", text: "▼ " + (before - score) });
+      else delta = el("span", { class: "delta-flat", text: "=" });
+      const ini = String(r.nome || "?").replace(/\(.*?\)/g, "").replace(/[^\p{L}\s]/gu, "").trim().split(/\s+/).filter(Boolean);
+      const foto = (window.__avatarFoto || {})[r.casa + "|" + r.nome];
+      const avatar = foto
+        ? el("img", { class: "avatar", src: "/_blob/" + foto, alt: "" })
+        : el("span", { class: "avatar", style: "background:" + (AVCOL[r.casa] || "#444"), "aria-hidden": "true", text: ((ini[0] || "?")[0] + (ini.length > 1 ? ini[ini.length - 1][0] : "")).toUpperCase() });
+      const info = el("div", null, el("div", { class: "name", text: r.nome }), el("div", { class: "role", text: r.funcao }));
+      const who = el("td", null, el("div", { class: "person" }, avatar, info));
+      if (r.quotes.length) info.append(el("details", { class: "quotes" }, el("summary", { text: "ver trechos" }), el("ul", null, ...r.quotes.map(q => el("li", { text: "“" + q + "”" })))));
+      if (r.soNome) info.append(el("div", { class: "role", text: r.soNome + " avaliação(ões) só com o nome" }));
+      tbody.append(el("tr", null,
+        el("td", { class: "pos", text: String(i + 1) }), who,
+        el("td", { class: "role", text: r.casa }),
+        el("td", { text: String(r.pos) }),
+        el("td", { text: String(r.neg) }),
+        el("td", null, el("div", { class: "bar", "aria-hidden": "true" }, el("i", { style: "width:" + Math.round(r.pos / max * 100) + "%" }))),
+        el("td", null, delta)));
+    });
+    if (!rows.length) tbody.append(el("tr", null, el("td", { colspan: "7", class: "obs", text: "Nenhum funcionário identificado neste mês." })));
+    table.append(tbody);
+
+    const soNome = named.filter(i => i.so_nome).length;
+    $("staff-note").textContent = (soNome ? soNome + " das " + named.length + " menções são avaliações que trazem apenas o nome do funcionário, sem comentário. " : "") +
+      "Datas da carga inicial são aproximadas por semana, a partir das avaliações visíveis no painel do Google. No Tripadvisor, as datas são exatas (o painel mostra o dia de cada avaliação), e as menções começaram a ser registradas em 02/12/2026.";
+
+    const neg = $("staff-neg"); neg.replaceChildren();
+    if (!negAll.length) neg.append(el("li", { class: "obs", text: "Nenhuma crítica ao atendimento neste mês." }));
+    for (const it of negAll) neg.append(el("li", { class: "neg" },
+      el("span", { class: "meta", text: it.casa + " · " + (it._plat === "tripadvisor" ? "Tripadvisor" : "Google") + " · " + it.estrelas + "★ · " + fmtDay(it.data_aprox, it.precisao) + (nomeDe(it) ? " · " + nomeDe(it) : "") }),
+      el("span", { text: "“" + it.trecho + "”" })));
+    if (window.__zeroRender) window.__zeroRender();
+  }
+
+  $("staff-house").addEventListener("change", render);
+  $("staff-plat").addEventListener("change", render);
+  $("month-tabs").addEventListener("change", e => { month = e.target.value; render(); });
+  window.__equipeRender = () => { try { render(); } catch (e) {} };
+
+  (async () => {
+    const db = await claude.use("db");
+    if (!db) { $("staff-table").replaceChildren(el("tbody", null, el("tr", null, el("td", { class: "obs", text: "Entre na sua conta do Claude para ver o ranking." })))); return; }
+    const timer = setTimeout(() => { if (!monthDocs.length) $("staff-table").replaceChildren(el("tbody", null, el("tr", null, el("td", { class: "obs", text: "Não foi possível carregar as menções ainda." })))); }, 10000);
+    db.collection("mencoes").onSnapshot(snap => {
+      monthDocs = snap.docs.map(s => s.data() || {});
+      if (!snap.metadata.fromCache) clearTimeout(timer);
+      render();
+    }, () => clearTimeout(timer));
+  })();
+})();
+</script>
+
+<script>
+(function () {
+  const STATUS = {
+    aguardando: { label: "Para aprovar", cls: "p-wait" },
+    aprovada: { label: "Aprovada · sai às 9h", cls: "p-ok" },
+    publicada: { label: "Publicada", cls: "p-info" },
+    rejeitada: { label: "Não responder", cls: "p-neutral" },
+    respondida_por_outro: { label: "Já respondida por outra pessoa", cls: "p-neutral" },
+    erro: { label: "Erro ao publicar", cls: "p-crit" }
+  };
+  const TABS = [
+    { key: "aguardando", label: "Para aprovar", match: s => s === "aguardando" || s === "erro" },
+    { key: "aprovada", label: "Aprovadas", match: s => s === "aprovada" },
+    { key: "publicada", label: "Publicadas", match: s => s === "publicada" },
+    { key: "todas", label: "Todas", match: () => true }
+  ];
+
+  let db = null, user = null, myId = null, canWrite = true;
+  let rows = [];
+  let tab = "aguardando", house = "";
+  const drafts = new Map(); // id -> texto em edição ainda não salvo
+  const $ = id => document.getElementById(id);
+  const el = (tag, attrs, ...kids) => {
+    const n = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") n.className = v;
+      else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) n.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids) if (c != null) n.append(c);
+    return n;
+  };
+  const fmtDate = iso => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (isNaN(d)) return String(iso);
+    return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+  };
+  const stars = n => {
+    const s = el("span", { class: "stars", "aria-label": n + " de 5 estrelas" });
+    for (let i = 1; i <= 5; i++) s.append(el("span", { class: i <= n ? "" : "off", text: "★" }));
+    return s;
+  };
+  function showBanner(msg) { const b = $("banner"); b.textContent = msg; b.hidden = !msg; }
+
+  async function nameOf(id) {
+    if (!id || !user) return "";
+    try { const ps = await user.profiles([id]); return (ps[id] && ps[id].name) || ""; } catch (e) { return ""; }
+  }
+
+  function renderTabs() {
+    const box = $("tabs"); box.replaceChildren();
+    const scoped = rows.filter(r => (!house || r.d.casa === house) && platOk(r));
+    for (const t of TABS) {
+      const n = scoped.filter(r => t.match(r.d.status)).length;
+      box.append(el("option", { value: t.key, text: t.label + " (" + n + ")" }));
+    }
+    box.value = tab;
+  }
+
+  let plat = "";
+  const platOf = d => d.plataforma === "tripadvisor" ? "tripadvisor" : "google";
+  const platOk = r => !plat || platOf(r.d) === plat;
+  const PLAT = { google: { label: "Google", cls: "p-info" }, tripadvisor: { label: "Tripadvisor", cls: "p-ok" } };
+
+  function renderHouseFilter() {
+    const sel = $("house-filter");
+    const houses = [...new Set(rows.map(r => r.d.casa).filter(Boolean))].sort();
+    const cur = sel.value;
+    sel.replaceChildren(el("option", { value: "", text: "Todas" }), ...houses.map(h => el("option", { value: h, text: h })));
+    sel.value = houses.includes(cur) ? cur : "";
+    house = sel.value;
+  }
+
+  async function save(id, patch, btn) {
+    if (!db) return;
+    if (btn) btn.disabled = true;
+    try {
+      await db.collection("respostas").doc(id).update(patch);
+      drafts.delete(id);
+    } catch (e) {
+      if (e && e.code === "invalid_argument") { canWrite = false; showBanner("Você pode ver esta página, mas não aprovar. Peça à Maria Isadora acesso de Colaborador."); render(); }
+      else showBanner("Não foi possível salvar agora. Tente de novo em alguns segundos.");
+    } finally { if (btn) btn.disabled = false; }
+  }
+
+  function card(r) {
+    const d = r.d, st = STATUS[d.status] || STATUS.aguardando;
+    const editable = canWrite && (d.status === "aguardando" || d.status === "erro");
+    const text = drafts.has(r.id) ? drafts.get(r.id) : (d.resposta ?? d.rascunho ?? "");
+    const c = el("article", { class: "card" + (d.critica ? " crit" : "") });
+    // Google mostra "há 2 dias": converte para a data real a partir do dia em que a rodada coletou a avaliação
+    function dataReal(d) {
+      const t = String(d.data_avaliacao || "").toLowerCase().trim();
+      const m = t === "ontem" ? [t, "1", "dia"] : t === "hoje" ? [t, "0", "dia"] : t.match(/^h[áa]\s+(um|uma|\d+)\s+(minuto|hora|dia|semana|m[êe]s|meses|ano)/);
+      const base = d.coletado_em ? new Date(d.coletado_em) : null;
+      if (!m || !base || isNaN(base)) return d.data_avaliacao || "";
+      const n = /^\d+$/.test(m[1]) ? Number(m[1]) : 1, u = m[2];
+      const x = new Date(base); let aprox = false;
+      let comHora = false;
+      if (u === "minuto" || u === "hora") { x.setTime(x.getTime() - n * (u === "hora" ? 3600e3 : 60e3)); comHora = true; }
+      else if (u === "dia") x.setDate(x.getDate() - n);
+      else if (u === "semana") { x.setDate(x.getDate() - 7 * n); aprox = true; }
+      else if (u.startsWith("m")) { x.setMonth(x.getMonth() - n); aprox = true; }
+      else { x.setFullYear(x.getFullYear() - n); aprox = true; }
+      const s = x.toLocaleDateString("pt-BR", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Sao_Paulo" });
+      const h = comHora ? ", por volta das " + x.toLocaleTimeString("pt-BR", { hour: "2-digit", timeZone: "America/Sao_Paulo" }).replace(/:.*$/, "").padStart(2, "0") + "h" : "";
+      return (aprox ? "por volta de " : "") + s + h;
+    }
+
+    const top = el("div", { class: "card-top" },
+      el("div", { class: "who" },
+        el("span", { class: "pill p-neutral", text: d.casa || "Casa" }),
+        el("span", { class: "pill " + PLAT[platOf(d)].cls, text: PLAT[platOf(d)].label }),
+        stars(Number(d.estrelas) || 0),
+        el("span", { class: "author", text: d.autor || "Cliente" }),
+        el("span", { class: "meta", title: d.data_avaliacao || "", text: dataReal(d) })),
+      el("div", { class: "who" },
+        d.critica ? el("span", { class: "pill p-crit", text: "Crítica" }) : null,
+        el("span", { class: "pill " + st.cls, text: st.label })));
+    c.append(top);
+    if (d.titulo) c.append(el("p", { class: "review", style: "font-weight:600;margin-bottom:-8px", text: d.titulo }));
+    c.append(el("p", { class: "review", text: d.avaliacao || "(avaliação sem texto)" }));
+
+    if (d.status === "publicada") {
+      c.append(el("div", { class: "eyebrow", text: "Resposta publicada" }), el("p", { class: "published", text: d.resposta || "" }));
+      c.append(el("div", { class: "trail", text: "Publicada em " + fmtDate(d.publicado_em) }));
+      return c;
+    }
+
+    const taId = "resp-" + r.id;
+    const ta = el("textarea", { id: taId, readonly: !editable });
+    ta.value = text;
+    const count = el("span", { class: "note", text: ta.value.length + "/4.000" });
+    ta.addEventListener("input", () => { drafts.set(r.id, ta.value); count.textContent = ta.value.length + "/4.000"; });
+    ta.addEventListener("blur", () => { if (editable && drafts.has(r.id) && drafts.get(r.id) !== (d.resposta ?? "")) save(r.id, { resposta: drafts.get(r.id), editado_em: new Date().toISOString() }); });
+    c.append(el("label", { class: "reply-label", for: taId }, el("span", { class: "eyebrow", text: "Resposta" }), count), ta);
+
+    if (d.nota_claude && (d.status === "aguardando" || d.status === "erro")) c.append(el("p", { class: "banner", text: "Conferir antes de aprovar: " + d.nota_claude }));
+    if (d.status === "erro" && d.erro_msg) c.append(el("p", { class: "obs", text: "Na última tentativa: " + d.erro_msg }));
+    if (d.status === "respondida_por_outro") c.append(el("p", { class: "obs", text: "Alguém respondeu direto no " + PLAT[platOf(d)].label + " antes da publicação. Nada foi enviado pelo Claude." }));
+
+    const actions = el("div", { class: "actions" });
+    if (editable) {
+      const approve = el("button", { class: "btn primary", onclick: async (ev) => {
+        const val = (drafts.has(r.id) ? drafts.get(r.id) : ta.value).trim();
+        if (!val) { showBanner("Escreva a resposta antes de aprovar."); return; }
+        await save(r.id, { resposta: val, status: "aprovada", aprovado_por: myId || null, aprovado_em: new Date().toISOString() }, ev.currentTarget);
+      } }, "Aprovar");
+      const reject = el("button", { class: "btn", onclick: ev => save(r.id, { status: "rejeitada", aprovado_por: myId || null, aprovado_em: new Date().toISOString() }, ev.currentTarget) }, "Não responder");
+      actions.append(approve, reject);
+      if (d.rascunho && ta.value !== d.rascunho) actions.append(el("button", { class: "btn ghost", onclick: ev => { drafts.delete(r.id); save(r.id, { resposta: d.rascunho }, ev.currentTarget); } }, "Voltar à sugestão do Claude"));
+    } else if (canWrite && (d.status === "aprovada" || d.status === "rejeitada")) {
+      actions.append(el("button", { class: "btn", onclick: ev => save(r.id, { status: "aguardando", aprovado_por: null, aprovado_em: null }, ev.currentTarget) }, d.status === "aprovada" ? "Desfazer aprovação" : "Reabrir"));
+    }
+    const trail = el("span", { class: "trail" });
+    if (d.aprovado_em && (d.status === "aprovada" || d.status === "rejeitada")) {
+      trail.textContent = (d.status === "aprovada" ? "Aprovada" : "Marcada para não responder") + " em " + fmtDate(d.aprovado_em);
+      nameOf(d.aprovado_por).then(n => { if (n) trail.textContent += " por " + n; });
+    } else if (d.coletado_em) trail.textContent = "Sugestão de " + fmtDate(d.coletado_em);
+    actions.append(trail);
+    c.append(actions);
+    return c;
+  }
+
+  function renderList() {
+    const list = $("list");
+    const t = TABS.find(x => x.key === tab);
+    const shown = rows.filter(r => (!house || r.d.casa === house) && platOk(r) && t.match(r.d.status))
+      .sort((a, b) => (b.d.critica === true) - (a.d.critica === true) || String(b.d.coletado_em || "").localeCompare(String(a.d.coletado_em || "")));
+    if (!shown.length) {
+      const msg = !rows.length ? "Ainda não há respostas. A primeira rodada das 9h preenche esta lista."
+        : tab === "aguardando" ? "Nada para aprovar agora." : "Nada nesta lista.";
+      list.replaceChildren(el("div", { class: "empty", text: msg }));
+      return;
+    }
+    // Mantém o foco num textarea em edição quando a lista é redesenhada
+    const active = document.activeElement && document.activeElement.id;
+    list.replaceChildren(...shown.map(card));
+    if (active && active.startsWith("resp-")) { const a = document.getElementById(active); if (a) a.focus(); }
+  }
+
+  function render() { renderHouseFilter(); renderTabs(); renderList(); renderRound(); }
+
+  let lastRound = null;
+  function renderRound(d) {
+    if (d) lastRound = d;
+    d = lastRound;
+    if (d) $("round-date").textContent = (d.data ? d.data + " · " : "") + (d.executada_em ? "rodou às " + fmtDate(d.executada_em).split(" ")[1] : "");
+    const box = $("houses");
+    const roundCasas = d && Array.isArray(d.casas) ? d.casas : [];
+    const names = [...new Set([...roundCasas.map(h => h.casa), ...rows.map(r => r.d.casa)].filter(Boolean))].sort();
+    if (!names.length) return;
+    box.replaceChildren();
+    for (const name of names.filter(n => !window.__conta || n === window.__conta)) {
+      const rs = rows.filter(r => r.d.casa === name);
+      const h = roundCasas.find(x => x.casa === name) || {};
+      const wait = rs.filter(r => r.d.status === "aguardando");
+      const m = el("div", { class: "metrics" });
+      const add = (n, label, cls) => { if (Number(n) > 0) m.append(el("span", { class: "pill " + cls, text: n + " " + label })); };
+      add(wait.length, wait.length === 1 ? "nova para aprovar" : "novas para aprovar", "p-wait");
+      const nc = wait.filter(r => r.d.critica).length, na = rs.filter(r => r.d.status === "aprovada").length;
+      add(nc, nc === 1 ? "crítica" : "críticas", "p-crit");
+      add(na, na === 1 ? "aprovada" : "aprovadas", "p-ok");
+      add(h.publicadas, Number(h.publicadas) === 1 ? "publicada" : "publicadas", "p-info");
+      add(rs.filter(r => r.d.status === "erro").length || h.erros, "com erro", "p-crit");
+      if (!m.children.length) m.append(el("span", { class: "pill p-ok", text: "Nada pendente" }));
+      box.append(el("button", { type: "button", class: "house pick", "aria-pressed": String(house === name), title: house === name ? "Mostrar todas as casas" : "Ver só " + name,
+        onclick: () => { if (window.__conta) return; const sel = $("house-filter"); sel.value = house === name ? "" : name; sel.dispatchEvent(new Event("change")); } },
+        el("h3", { text: name }), m));
+    }
+    const COL={"Bam Bam Café":"#a3243b","Mamma Gorda":"#b4532a","Mercearia Amauri":"#2f6b8f","Mercearia Campos":"#4b7a33", "Nami Gastrobar": "#1f7a7a"};
+    const lib=$("lib-casas"); if (lib) { lib.replaceChildren(); for (const name of names) { const rs=rows.filter(r=>r.d.casa===name); const w=rs.filter(r=>r.d.status==="aguardando").length; const c=rs.filter(r=>r.d.status==="aguardando"&&r.d.critica).length;
+      const b=el("button",{type:"button","aria-pressed":String((window.__conta||"")===name),onclick:()=>{window.__setConta(name); renderRound();}},
+        el("span",{class:"mono",style:"background:"+(COL[name]||"#444"),text:name.split(" ").map(x=>x[0]).join("").slice(0,2)}),
+        el("span",null,el("div",{class:"t",text:name}),el("div",{class:"s"},w?el("b",{text:w+" para aprovar"}):document.createTextNode("Nada pendente"),c?document.createTextNode(" · "+c+(c===1?" crítica":" críticas")):null)));
+      lib.append(el("li",null,b)); } if (window.__acctSync) window.__acctSync(); }
+  }
+
+  $("house-filter").addEventListener("change", e => { house = e.target.value; renderTabs(); renderList(); renderRound(); });
+  $("plat-filter").addEventListener("change", e => { plat = e.target.value; renderTabs(); renderList(); });
+  $("tabs").addEventListener("change", e => { tab = e.target.value; renderList(); });
+
+  render();
+
+  (async () => {
+    db = await claude.use("db");
+    user = await claude.use("user");
+    if (!db) { $("list").replaceChildren(el("div", { class: "empty", text: "Entre na sua conta do Claude para ver e aprovar as respostas." })); return; }
+    try { myId = user ? await user.id() : null; } catch (e) {}
+    try { if (user) { const w = await user.can("data.write"); if (w === false) { canWrite = false; showBanner("Você pode ver esta página, mas não aprovar. Peça à Maria Isadora acesso de Colaborador."); } } } catch (e) {}
+
+    let loaded = false;
+    const timer = setTimeout(() => { if (!loaded) $("list").replaceChildren(el("div", { class: "empty", text: "Não foi possível carregar as respostas ainda. Verifique a conexão." })); }, 10000);
+    db.collection("respostas").onSnapshot(snap => {
+      rows = snap.docs.map(s => ({ id: s.id, d: s.data() || {} }));
+      if (!snap.metadata.fromCache) { loaded = true; clearTimeout(timer); }
+      // Não redesenha enquanto alguém digita num campo; o snapshot seguinte atualiza
+      const a = document.activeElement;
+      if (a && a.tagName === "TEXTAREA" && drafts.has(a.id.replace("resp-", ""))) { renderTabs(); return; }
+      render();
+    }, () => { clearTimeout(timer); $("list").replaceChildren(el("div", { class: "empty", text: "A lista parou de atualizar. Recarregue a página." })); });
+
+    db.collection("rodadas").orderBy("executada_em", "desc").limit(1).onSnapshot(snap => {
+      if (!snap.empty) renderRound(snap.docs[0].data());
+    }, () => {});
+  })();
+})();
+</script>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const el = (tag, attrs, ...kids) => {
+    const n = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") n.className = v; else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) n.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids) if (c != null) n.append(c);
+    return n;
+  };
+  const TEMAS = {
+    comida: "Comida e ponto",
+    porcao_preco: "Preço e porção",
+    taxa: "Taxa de serviço e couvert",
+    demora: "Demora",
+    atendimento: "Atendimento",
+    ambiente: "Ambiente e barulho",
+    outro: "Outros"
+  };
+  const PERIODOS = [{ k: 30, label: "30 dias" }, { k: 90, label: "90 dias" }, { k: 0, label: "Tudo" }];
+  const num1 = n => n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const ddmm = iso => { const [y, m, d] = String(iso).split("-"); return d + "/" + m; };
+  const isoDay = d => d.toISOString().slice(0, 10);
+
+  let reviews = [], snaps = [], periodo = 90, house = "", plat = "google";
+  const platOf = x => x && x.plataforma === "tripadvisor" ? "tripadvisor" : "google";
+  const R = () => reviews.filter(r => platOf(r) === plat);
+  const casasOf = s => (s.casas || []).filter(c => platOf(c) === plat);
+
+  function cutoff() {
+    if (!periodo) return "0000-00-00";
+    const d = new Date(); d.setDate(d.getDate() - periodo); return isoDay(d);
+  }
+  function inScope(r) { return (!house || r.casa === house) && String(r.data_aprox || "") >= cutoff(); }
+  const isCrit = r => Number(r.estrelas) > 0 && Number(r.estrelas) <= 3;
+  const avg = list => { const v = list.map(r => Number(r.estrelas)).filter(n => n > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+
+  const COLR = { "Bam Bam Café": "#a3243b", "Mamma Gorda": "#b4532a", "Mercearia Amauri": "#2f6b8f", "Mercearia Campos": "#4b7a33", "Nami Gastrobar": "#1f7a7a" };
+  const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return isoDay(d); };
+
+  function houseRank() {
+    const box = $("rep-houses"); box.replaceChildren();
+    // com uma só casa escolhida no topo não há ranking: some o título e a coluna de posição
+    $("rep-rank-head").hidden = !!window.__conta; box.classList.toggle("so-casa", !!window.__conta);
+    const names = [...new Set([...snaps.flatMap(s => casasOf(s).map(c => c.casa)), ...R().map(r => r.casa)])].filter(Boolean).filter(n => !window.__conta || n === window.__conta);
+    if (!names.length) { box.append(el("p", { class: "obs", text: "Ainda não há dados de reputação." })); return; }
+    const cut = cutoff(), d30 = daysAgo(30), d60 = daysAgo(60);
+    const rows = names.map(name => {
+      const hist = snaps.map(s => ({ data: s.id, c: casasOf(s).find(c => c.casa === name) })).filter(x => x.c && x.c.nota != null).sort((a, b) => a.data.localeCompare(b.data));
+      const last = hist[hist.length - 1];
+      const list = R().filter(r => r.casa === name && String(r.data_aprox || "") >= cut);
+      const a = avg(list);
+      const nota = last ? Number(last.c.nota) : a;
+      // vs. mês anterior: nota oficial de ~30 dias atrás; sem isso, média dos últimos 30 dias vs. os 30 anteriores
+      let delta = null, deltaFonte = "";
+      const old = [...hist].reverse().find(x => x.data <= d30);
+      if (last && old) { delta = Number(last.c.nota) - Number(old.c.nota); deltaFonte = "nota da plataforma"; }
+      else {
+        const all = R().filter(r => r.casa === name);
+        const cur = avg(all.filter(r => r.data_aprox >= d30)), prev = avg(all.filter(r => r.data_aprox >= d60 && r.data_aprox < d30));
+        if (cur != null && prev != null) { delta = cur - prev; deltaFonte = "média das avaliações"; }
+      }
+      return { name, last, list, a, nota, delta, deltaFonte, crit: list.filter(isCrit).length, sem: list.filter(r => !r.respondida).length };
+    }).sort((x, y) => (y.nota ?? -1) - (x.nota ?? -1) || y.list.length - x.list.length);
+
+    const table = el("table", { class: "rank rep" });
+    table.append(el("thead", null, el("tr", null,
+      el("th", { text: "#" }), el("th", { text: "Casa" }), el("th", { text: "Nota" }), el("th", { text: "Avaliações" }),
+      el("th", { text: "Críticas" }), el("th", { class: "hide-m", text: "" }), el("th", { text: "vs. mês anterior" }))));
+    const tb = el("tbody");
+    rows.forEach((r, i) => {
+      let dl;
+      if (r.delta == null) dl = el("span", { class: "delta-flat", text: "sem histórico" });
+      else if (Math.abs(r.delta) < 0.05) dl = el("span", { class: "delta-flat", text: "=" });
+      else dl = el("span", { class: r.delta > 0 ? "delta-up" : "delta-down", text: (r.delta > 0 ? "▲ " : "▼ ") + num1(Math.abs(r.delta)) });
+      if (r.delta != null) dl = el("div", null, dl, el("div", { class: "role hide-m", text: r.deltaFonte }));
+      const notaCell = el("td", null,
+        el("div", { class: "nota" }, r.nota == null ? "–" : num1(r.nota), r.nota == null ? null : el("small", { text: "★" })),
+        el("div", { class: "role", text: r.last ? (Number(r.last.c.total) || 0).toLocaleString("pt-BR") + " avaliações" : r.nota == null ? "sem nota" : "média" }));
+      const tr = el("tr", { class: "click" + (house === r.name ? " sel" : ""), title: house === r.name ? "Mostrar todas as casas" : "Filtrar por " + r.name,
+        onclick: () => { if (window.__conta) return; const s = $("rep-house"); s.value = house === r.name ? "" : r.name; render(); } },
+        el("td", { class: "pos", text: String(i + 1) }),
+        el("td", null, el("div", { class: "casa" },
+          el("span", { class: "mono", style: "background:" + (COLR[r.name] || "#444"), text: r.name.split(" ").map(x => x[0]).join("").slice(0, 2) }),
+          el("div", null, el("div", { class: "name", text: r.name }), el("div", { class: "role", text: r.sem ? r.sem + " sem resposta" : r.list.length ? "todas respondidas" : "" })))),
+        notaCell,
+        el("td", { text: String(r.list.length) }),
+        el("td", null, el("div", { text: String(r.crit) }), el("div", { class: "role", text: r.list.length ? Math.round(r.crit / r.list.length * 100) + "%" : "" })),
+        el("td", { class: "hide-m", style: "min-width:90px" }, el("div", { class: "bar", "aria-hidden": "true" }, el("i", { style: "width:" + (r.nota == null ? 0 : Math.round(Math.max(0, r.nota - 3) / 2 * 100)) + "%" }))),
+        el("td", null, dl));
+      tb.append(tr);
+    });
+    table.append(tb); box.append(table);
+
+    const k = $("rep-kpis"); k.replaceChildren();
+    const scope = R().filter(inScope);
+    const kpi = (b, s) => k.append(el("div", { class: "kpi" }, el("b", { text: b }), el("span", { text: s })));
+    const a = avg(scope), cr = scope.filter(isCrit).length;
+    kpi(a == null ? "–" : num1(a) + "★", "média do período" + (house ? "" : " · grupo"));
+    kpi(String(scope.length), "avaliações no período");
+    kpi(String(cr), cr === 1 ? "crítica (1 a 3★)" : "críticas (1 a 3★)");
+    kpi(String(scope.filter(r => !r.respondida).length), "sem resposta");
+  }
+
+  function houseCards() {
+    const box = $("rep-houses"); box.replaceChildren();
+    const names = [...new Set([...snaps.flatMap(s => casasOf(s).map(c => c.casa)), ...R().map(r => r.casa)])].filter(Boolean).sort();
+    const shown = house ? names.filter(n => n === house) : names;
+    if (!shown.length) { box.append(el("p", { class: "obs", text: "Ainda não há dados de reputação." })); return; }
+    const cut = cutoff();
+    for (const name of shown) {
+      const hist = snaps.map(s => ({ data: s.id, c: casasOf(s).find(c => c.casa === name) })).filter(x => x.c && x.c.nota != null).sort((a, b) => a.data.localeCompare(b.data));
+      const last = hist[hist.length - 1];
+      const first = hist.find(x => x.data >= cut) || hist[0];
+      const big = el("div", { class: "big" });
+      if (last) {
+        big.append(el("span", { text: num1(Number(last.c.nota)) }), el("span", { class: "stars", style: "font-size:16px", text: "★" }));
+        let sub = (Number(last.c.total) || 0).toLocaleString("pt-BR") + (plat === "tripadvisor" ? " avaliações no Tripadvisor" : " avaliações no Google");
+        if (first && first !== last) {
+          const d = Number(last.c.nota) - Number(first.c.nota), dt = Number(last.c.total) - Number(first.c.total);
+          sub += " · " + (d > 0 ? "▲ " : d < 0 ? "▼ " : "") + (d === 0 ? "nota estável" : num1(Math.abs(d))) + ", +" + dt + " desde " + ddmm(first.data);
+        }
+        big.append(el("small", { text: sub }));
+      } else big.append(el("small", { text: "nota ainda não registrada nesta plataforma" }));
+
+      const list = R().filter(r => r.casa === name && String(r.data_aprox || "") >= cut);
+      const a = avg(list), crit = list.filter(isCrit).length, resp = list.filter(r => r.respondida).length;
+      const stat = (b, s) => el("div", null, el("b", { text: b }), el("span", { text: s }));
+      const row = el("div", { class: "stat-row" },
+        stat(String(list.length), "avaliações no período"),
+        stat(a == null ? "–" : num1(a), "média do período"),
+        stat(list.length ? Math.round(crit / list.length * 100) + "%" : "–", "de 1 a 3 estrelas"));
+      const foot = list.length ? el("p", { class: "obs", text: resp + " de " + list.length + " já têm resposta da casa" + (list.length - resp ? " · " + (list.length - resp) + " sem resposta" : "") + "." }) : null;
+      box.append(el("div", { class: "house" }, el("h3", { text: name }), big, row, foot));
+    }
+  }
+
+  function bars(boxId, items, neg) {
+    const box = $(boxId); box.replaceChildren();
+    const max = Math.max(1, ...items.map(i => i.n));
+    if (!items.some(i => i.n)) { box.append(el("p", { class: "obs", text: "Nada no período." })); return; }
+    for (const it of items) {
+      const line = el("div", { class: "hbar" + (neg ? " neg" : "") },
+        el("span", { text: it.label }),
+        el("div", { class: "track", "aria-hidden": "true" }, el("i", { style: "width:" + Math.round(it.n / max * 100) + "%" })),
+        el("span", { class: "num", text: String(it.n) }));
+      if (it.quotes && it.quotes.length) {
+        box.append(el("div", { class: "hbar-group" }, el("details", null, el("summary", null, line), el("ul", null, ...it.quotes.map(q => el("li", { text: q }))))));
+      } else box.append(line);
+    }
+  }
+
+  function themes(list) {
+    const crit = list.filter(isCrit);
+    const count = {};
+    for (const r of crit) for (const t of (Array.isArray(r.temas) && r.temas.length ? r.temas : ["outro"])) {
+      const k = TEMAS[t] ? t : "outro";
+      (count[k] = count[k] || []).push(r);
+    }
+    const items = Object.keys(TEMAS).map(k => ({
+      label: TEMAS[k], n: (count[k] || []).length,
+      quotes: (count[k] || []).slice(0, 5).map(r => r.casa.split(" ")[0] + " · " + r.estrelas + "★ · " + String(r.texto || "(sem texto)").slice(0, 140) + (String(r.texto || "").length > 140 ? "…" : ""))
+    })).filter(i => i.n).sort((a, b) => b.n - a.n);
+    $("rep-themes-sub").textContent = crit.length + " crítica(s)";
+    bars("rep-themes", items, true);
+  }
+
+  function dist(list) {
+    const items = [5, 4, 3, 2, 1].map(s => {
+      const rs = list.filter(r => Number(r.estrelas) === s).sort((a, b) => String(b.data_aprox || "").localeCompare(String(a.data_aprox || "")));
+      return { label: "★".repeat(s), n: rs.length,
+        quotes: rs.filter(r => r.texto).slice(0, 6).map(r => r.casa.split(" ")[0] + " · " + (r.data_aprox ? ddmm(r.data_aprox) + (r.hora_aprox ? " ~" + r.hora_aprox : "") + " · " : "") + String(r.texto).slice(0, 140) + (String(r.texto).length > 140 ? "…" : "")) };
+    });
+    $("rep-dist-sub").textContent = list.length + " avaliação(ões)";
+    bars("rep-dist", items, false);
+  }
+
+  let selWeek = "", lastTrendList = [];
+  // a semana selecionada some ao sair da aba ou ao clicar fora do gráfico
+  window.__clearWeek = () => { if (selWeek) { selWeek = ""; trend(lastTrendList); } };
+  window.addEventListener("hashchange", () => window.__clearWeek());
+  document.addEventListener("click", e => { if (!e.target.closest("#rep-trend button.wk, #rep-week")) window.__clearWeek(); });
+  function trend(list) {
+    lastTrendList = list;
+    const box = $("rep-trend"); box.replaceChildren();
+    const weeks = periodo === 30 ? 5 : periodo === 90 ? 13 : 26;
+    const monday = d => { const x = new Date(d + "T12:00:00"); const wd = (x.getDay() + 6) % 7; x.setDate(x.getDate() - wd); return isoDay(x); };
+    const today = new Date(); const start = new Date(); start.setDate(today.getDate() - 7 * (weeks - 1));
+    const buckets = [];
+    for (let i = 0; i < weeks; i++) { const d = new Date(start); d.setDate(start.getDate() + 7 * i); buckets.push({ k: monday(isoDay(d)), rs: [] }); }
+    const idx = new Map(buckets.map((b, i) => [b.k, i]));
+    for (const r of R()) { if (house && r.casa !== house) continue; if (!r.data_aprox) continue; const i = idx.get(monday(r.data_aprox)); if (i != null) buckets[i].rs.push(r); }
+    if (!buckets.some(b => b.rs.length)) { box.append(el("p", { class: "obs", text: "Sem avaliações registradas nestas semanas." })); return; }
+    const max = Math.max(1, ...buckets.map(b => b.rs.length));
+    for (const b of buckets) {
+      const n = b.rs.length, c = b.rs.filter(isCrit).length, a = avg(b.rs);
+      const col = el("div", { class: "col" });
+      const stack = el("div", { style: "width:100%;display:flex;flex-direction:column;justify-content:flex-end;height:" + Math.round(n / max * 100) + "%" });
+      if (n - c) stack.append(el("i", { style: "flex:" + (n - c) }));
+      if (c) stack.append(el("i", { class: "crit", style: "flex:" + c + (n - c ? "" : ";border-radius:4px 4px 0 0") }));
+      col.append(stack);
+      box.append(el("button", { type: "button", class: "wk", "aria-pressed": String(selWeek === b.k), "aria-label": "Semana de " + ddmm(b.k),
+        onclick: e => { e.stopPropagation(); selWeek = selWeek === b.k ? "" : b.k; trend(list); } },
+        el("span", { class: "avg" + (a != null && a < 4 ? " low" : ""), text: a == null ? "" : num1(a) + "★" }),
+        col, el("span", { class: "n", text: String(n) }), el("span", { class: "lbl", text: ddmm(b.k) })));
+    }
+    // detalhe da semana: só aparece depois do clique
+    let det = $("rep-week"); if (!det) { det = el("div", { id: "rep-week", class: "week-detail", "aria-live": "polite" }); box.after(det); }
+    det.replaceChildren(); det.hidden = true;
+    const wb = buckets.find(b => b.k === selWeek);
+    if (wb) {
+      const pos = wb.rs.filter(r => Number(r.estrelas) >= 4).length, neg = wb.rs.filter(isCrit).length;
+      const fim = new Date(wb.k + "T12:00:00"); fim.setDate(fim.getDate() + 6);
+      det.hidden = false;
+      det.append(el("b", { text: "Semana de " + ddmm(wb.k) + " a " + ddmm(isoDay(fim)) }),
+        el("span", { class: "wd-pos", text: pos + (pos === 1 ? " positiva" : " positivas") + " (4 e 5★)" }),
+        el("span", { class: "wd-neg", text: neg + (neg === 1 ? " negativa" : " negativas") + " (1 a 3★)" }),
+        el("span", { class: "obs", text: wb.rs.length + (wb.rs.length === 1 ? " avaliação no total" : " avaliações no total") }));
+    } else selWeek = "";
+    box.after && !$("rep-legend") && box.parentElement.append(el("div", { class: "legend", id: "rep-legend" },
+      el("span", null, el("i", { style: "background:var(--accent)" }), "4 e 5 estrelas"),
+      el("span", null, el("i", { style: "background:var(--crit)" }), "1 a 3 estrelas"),
+      el("span", null, "Número acima da coluna: média da semana. Datas: início da semana.")));
+  }
+
+  function critList(list) {
+    const ul = $("rep-crit"); ul.replaceChildren();
+    const crit = list.filter(isCrit).sort((a, b) => String(b.data_aprox).localeCompare(String(a.data_aprox)));
+    $("rep-crit-sub").textContent = crit.length ? crit.filter(r => !r.respondida).length + " sem resposta" : "";
+    if (!crit.length) { ul.append(el("li", { class: "obs", text: "Nenhuma crítica no período." })); return; }
+    const item = r => el("li", { class: "neg" },
+      el("span", { class: "meta", text: r.casa + " · " + r.estrelas + "★ · " + ddmm(r.data_aprox) + (r.hora_aprox ? " por volta das " + r.hora_aprox : "") + " · " + (r.autor || "") + (r.respondida ? " · respondida" : " · sem resposta") }),
+      el("div", null, ...(r.temas || []).map(t => el("span", { class: "tag", text: TEMAS[t] || t }))),
+      el("span", { text: r.texto ? "“" + r.texto + "”" : "(só a nota, sem texto)" }));
+    crit.slice(0, 8).forEach(r => ul.append(item(r)));
+    if (crit.length > 8) ul.append(el("li", null, el("details", { class: "quotes" },
+      el("summary", { text: "ver mais " + (crit.length - 8) + " crítica(s)" }),
+      el("ul", { class: "quote-list", style: "padding-left:0;margin-top:10px" }, ...crit.slice(8, 80).map(item)))));
+  }
+
+  function render() {
+    const pp = $("rep-plat");
+    pp.replaceChildren(...[["google", "Google"], ["tripadvisor", "Tripadvisor"]].map(([k, lab]) => el("option", { value: k, text: lab })));
+    pp.value = plat;
+    const pt = $("rep-period");
+    pt.replaceChildren(...PERIODOS.map(p => el("option", { value: p.k, text: p.label })));
+    pt.value = periodo;
+    const names = [...new Set([...snaps.flatMap(s => casasOf(s).map(c => c.casa)), ...R().map(r => r.casa)])].filter(Boolean).sort();
+    const sel = $("rep-house"); const cur = sel.value;
+    sel.replaceChildren(el("option", { value: "", text: "Todas" }), ...names.map(h => el("option", { value: h, text: h })));
+    if (cur && !names.includes(cur)) sel.append(el("option", { value: cur, text: cur }));
+    sel.value = cur || ""; house = sel.value;
+
+    const list = R().filter(inScope);
+    houseRank(); themes(list); dist(list); trend(list); critList(list);
+    const oldest = R().map(r => r.data_aprox).filter(Boolean).sort()[0];
+    $("rep-note").textContent = plat === "tripadvisor" ? "Tripadvisor: a nota e o total vêm do painel de gestão de cada casa. O histórico de avaliações começa a ser gravado pela rodada diária a partir de 02/12/2026 (por enquanto só as que estavam sem resposta)." : R().length
+      ? "Base: " + R().length + " avaliações gravadas pela rodada diária" + (oldest ? ", a mais antiga de " + ddmm(oldest) : "") + ". Datas antigas são aproximadas (o Google mostra “há 3 semanas”). A nota e o total vêm do cabeçalho do painel do Google, registrados a cada rodada."
+      : "O histórico de avaliações começa a ser gravado na próxima rodada com o navegador do Claude (cerca de 100 avaliações recentes por casa). Por enquanto aparecem só a nota e o total do Google.";
+  }
+  $("rep-house").addEventListener("change", render);
+  $("rep-plat").addEventListener("change", e => { plat = e.target.value; render(); });
+  $("rep-period").addEventListener("change", e => { periodo = Number(e.target.value); render(); });
+
+  (async () => {
+    const db = await claude.use("db");
+    if (!db) { $("rep-houses").replaceChildren(el("p", { class: "obs", text: "Entre na sua conta do Claude para ver a reputação." })); return; }
+    render();
+    db.collection("avaliacoes").onSnapshot(snap => { reviews = snap.docs.map(s => s.data() || {}); render(); }, () => {});
+    db.collection("reputacao").onSnapshot(snap => { snaps = snap.docs.map(s => Object.assign({ id: s.id }, s.data() || {})); render(); }, () => {});
+  })();
+})();
+</script>
+<script>
+// Uma casa escolhida vale para as três abas (Respostas, Equipe e Reputação)
+(() => {
+  const IDS = ["house-filter", "staff-house", "rep-house", "avatar-house", "est-house", "rel-house"];
+  window.__setCasa = (name, from) => {
+    for (const id of IDS) {
+      if (id === from) continue;
+      const s = document.getElementById(id); if (!s) continue;
+      if (name && ![...s.options].some(o => o.value === name)) { const o = document.createElement("option"); o.value = o.textContent = name; s.append(o); }
+      if (s.value !== name) { s.value = name; s.dispatchEvent(new Event("change")); }
+    }
+  };
+  for (const id of IDS) { const s = document.getElementById(id); if (s) s.addEventListener("change", () => window.__setCasa(s.value, id)); }
+  // Ao entrar em Respostas, Equipe ou Reputação, os filtros voltam ao padrão (todas as casas e plataformas)
+  const set = (id, v) => { const s = document.getElementById(id); if (!s) return; if (v === null) v = s.options[0] ? s.options[0].value : ""; if (s.value !== String(v)) { s.value = String(v); s.dispatchEvent(new Event("change")); } };
+  window.__resetFiltros = () => {
+    if (window.__clearWeek) window.__clearWeek();
+    window.__setCasa(window.__conta || "");
+    set("tabs", "aguardando"); set("plat-filter", "");
+    set("month-tabs", null); set("staff-plat", "");
+    set("rep-plat", "google"); set("rep-period", 90);
+    set("est-period", null); set("est-plat", ""); set("rel-week", null);
+    const q = document.getElementById("avatar-q"); if (q && q.value) { q.value = ""; q.dispatchEvent(new Event("input")); }
+  };
+  document.querySelectorAll("#nav-equipe, #nav-reputacao, #nav-estrelas, #nav-relatorio").forEach(a => a.addEventListener("click", () => window.__resetFiltros()));
+})();
+</script>
+<script>
+// ---- Aba Avatar: fotos da equipe cadastrada e associação dos nomes citados ----
+(() => {
+  const $ = id => document.getElementById(id);
+  const el = (tag, attrs, ...kids) => {
+    const n = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") n.className = v; else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) n.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids) if (c != null) n.append(c);
+    return n;
+  };
+  const COL = { "Bam Bam Café": "#a3243b", "Mamma Gorda": "#b4532a", "Mercearia Amauri": "#2f6b8f", "Mercearia Campos": "#4b7a33", "Nami Gastrobar": "#1f7a7a" };
+  const slug = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const iniciais = nm => { const p = String(nm || "?").replace(/\(.*?\)/g, "").replace(/[^\p{L}\s]/gu, "").trim().split(/\s+/).filter(Boolean); return ((p[0] || "?")[0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase(); };
+  const semNome = n => !n || /sem nome/i.test(n);
+  const nomeDe = it => it.funcionario || it.nome_provisorio || (semNome(String(it.nome_citado || "").replace(/["“”]/g, "").trim()) ? "" : String(it.nome_citado).replace(/["“”]/g, "").trim());
+
+  let db = null, assets = null, funcs = {}, mencoes = [], avatares = {}, busy = new Set(), confirmRemove = "";
+
+  function pessoas() {
+    // cadastradas (lista do RH) + nomes provisórios das casas sem lista
+    const out = new Map();
+    for (const d of Object.values(funcs)) for (const f of (d.funcionarios || [])) out.set(d.casa + "|" + f.nome, { casa: d.casa, nome: f.nome, completo: f.nome_completo || "", funcao: f.funcao || "", cadastrada: true, alias: new Set(), n: 0 });
+    for (const d of mencoes) for (const it of (d.itens || [])) {
+      const temLista = !!funcs[slug(d.casa)];
+      const nm = temLista ? (it.funcionario || "") : nomeDe(it); if (!nm) continue; // com lista do RH, só conta o que já está associado
+      const k = d.casa + "|" + nm;
+      let p = out.get(k);
+      if (!p) { if (temLista || !it.nome_provisorio) continue; p = { casa: d.casa, nome: nm, funcao: "", cadastrada: false, alias: new Set(), n: 0 }; out.set(k, p); }
+      p.n++; if (it.nome_citado && it.nome_citado !== nm) p.alias.add(String(it.nome_citado).replace(/["“”]/g, ""));
+    }
+    return [...out.values()];
+  }
+
+  function fotoMap() {
+    const m = {};
+    for (const a of Object.values(avatares)) if (a.foto) m[a.casa + "|" + a.nome] = a.foto;
+    window.__avatarFoto = m;
+    if (window.__equipeRender) window.__equipeRender();
+  }
+
+  async function reduzir(file) {
+    // corta no centro em quadrado e reduz para 512 px (JPEG), para a foto carregar rápido
+    const bmp = await createImageBitmap(file);
+    const s = Math.min(bmp.width, bmp.height), size = Math.min(512, s);
+    const c = document.createElement("canvas"); c.width = c.height = size;
+    c.getContext("2d").drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, size, size);
+    return await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error("canvas")), "image/jpeg", 0.86));
+  }
+
+  function aviso(t) { const p = $("avatar-perm"); p.textContent = t || ""; p.hidden = !t; }
+
+  async function enviar(p, file) {
+    const id = slug(p.casa) + "__" + slug(p.nome), key = p.casa + "|" + p.nome;
+    busy.add(key); render();
+    try {
+      const blob = await reduzir(file);
+      const up = await assets.upload(blob, { type: "image/jpeg" });
+      const antiga = avatares[id] && avatares[id].foto;
+      await db.collection("avatares").doc(id).set({ casa: p.casa, nome: p.nome, foto: up.id, atualizado_em: new Date().toISOString() });
+      if (antiga && antiga !== up.id) assets.delete(antiga).catch(() => {});
+      aviso("");
+    } catch (e) {
+      const c = e && e.code;
+      aviso(c === "too_large" ? "Foto grande demais (máximo 20 MB)." : c === "unsupported_type" ? "Use uma imagem JPG, PNG ou WEBP." : c === "quota_or_state" ? "O espaço de fotos do Respofy está cheio." : "Não foi possível salvar a foto. Tente de novo.");
+    }
+    busy.delete(key); render();
+  }
+
+  async function remover(p) {
+    const id = slug(p.casa) + "__" + slug(p.nome), a = avatares[id];
+    if (!a || !a.foto) return;
+    const key = p.casa + "|" + p.nome; busy.add(key); confirmRemove = ""; render();
+    try {
+      await db.collection("avatares").doc(id).set({ casa: p.casa, nome: p.nome, foto: null, atualizado_em: new Date().toISOString() });
+      await assets.delete(a.foto).catch(() => {});
+    } catch (e) { aviso("Não foi possível remover a foto agora."); }
+    busy.delete(key); render();
+  }
+
+  function card(p) {
+    const id = slug(p.casa) + "__" + slug(p.nome), key = p.casa + "|" + p.nome;
+    const foto = avatares[id] && avatares[id].foto;
+    const pic = foto ? el("img", { class: "av-pic", src: "/_blob/" + foto, alt: "Foto de " + p.nome })
+      : el("span", { class: "av-pic", style: "background:" + (COL[p.casa] || "#444"), "aria-hidden": "true", text: iniciais(p.nome) });
+    const info = el("div", { class: "av-info" },
+      el("span", { class: "nm", text: p.nome }),
+      p.completo && p.completo !== p.nome ? el("span", { class: "al", text: p.completo }) : null,
+      el("span", { class: "fn", text: p.cadastrada ? (p.funcao || "Cadastrado") : "Nome provisório (sem lista do RH)" }),
+      p.n ? el("span", { class: "ct", text: p.n + (p.n === 1 ? " menção" : " menções") + " nas avaliações" }) : null,
+      p.alias.size ? el("span", { class: "al", text: "Citado também como: " + [...p.alias].slice(0, 5).join(", ") }) : null);
+    if (assets) {
+      const inp = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true, onchange: e => { const f = e.target.files && e.target.files[0]; if (f) enviar(p, f); } });
+      const acts = el("div", { class: "av-actions" }, inp,
+        el("button", { type: "button", class: foto ? "" : "pri", disabled: busy.has(key), onclick: () => inp.click() }, busy.has(key) ? "Salvando…" : foto ? "Trocar foto" : "Adicionar foto"));
+      if (foto) acts.append(confirmRemove === key
+        ? el("button", { type: "button", class: "dang", onclick: () => remover(p) }, "Confirmar remoção")
+        : el("button", { type: "button", class: "dang", disabled: busy.has(key), onclick: e => { e.stopPropagation(); confirmRemove = key; render(); } }, "Remover"));
+      info.append(acts);
+    }
+    return el("div", { class: "av-card" }, pic, info);
+  }
+
+  function renderAssoc() {
+    const box = $("avatar-assoc"); box.replaceChildren();
+    const house = $("avatar-house").value;
+    const grupos = new Map();
+    for (const d of mencoes) {
+      if (!funcs[slug(d.casa)] || (house && d.casa !== house)) continue;
+      (d.itens || []).forEach((it, i) => {
+        const orig = String(it.nome_citado || "");
+        if (/["“”]|músico/i.test(orig)) return; // apelidos entre aspas e músicos não são equipe
+        const cit = orig.trim();
+        if (semNome(cit)) return;
+        if (it.funcionario && !it.a_confirmar) return;
+        const k = d.casa + "|" + cit;
+        const g = grupos.get(k) || { casa: d.casa, citado: cit, atual: it.funcionario || "", duvida: it.a_confirmar || "", refs: [], trecho: it.trecho || "" };
+        g.refs.push([d._id, i]); grupos.set(k, g);
+      });
+    }
+    const lista = [...grupos.values()].sort((a, b) => b.refs.length - a.refs.length);
+    $("avatar-assoc-sub").textContent = lista.length ? lista.length + (lista.length === 1 ? " nome" : " nomes") : "";
+    if (!lista.length) { box.append(el("p", { class: "obs", text: "Todos os nomes citados já estão associados." })); return; }
+    for (const g of lista) {
+      const opts = (funcs[slug(g.casa)].funcionarios || []).map(f => el("option", { value: f.nome, text: (f.nome_completo || f.nome) + (f.funcao ? " · " + f.funcao : "") }));
+      const sel = el("select", { "aria-label": "Pessoa para " + g.citado }, el("option", { value: "", text: "Escolha a pessoa" }), ...opts);
+      sel.value = g.atual;
+      const k = g.casa + "|" + g.citado;
+      const btn = el("button", { type: "button", disabled: busy.has(k), onclick: () => associar(g, sel.value) }, busy.has(k) ? "Salvando…" : g.atual ? "Confirmar" : "Associar");
+      box.append(el("div", { class: "as-row" },
+        el("div", null, el("div", { class: "name", text: "“" + g.citado + "” · " + g.casa }),
+          el("div", { class: "q", text: g.refs.length + (g.refs.length === 1 ? " menção" : " menções") + (g.duvida ? " · " + g.duvida : "") }),
+          g.trecho ? el("div", { class: "q", text: "“" + g.trecho + "”" }) : null),
+        sel, btn));
+    }
+  }
+
+  async function associar(g, nome) {
+    if (!nome) { aviso("Escolha a pessoa antes de associar."); return; }
+    const f = (funcs[slug(g.casa)].funcionarios || []).find(x => x.nome === nome);
+    const k = g.casa + "|" + g.citado; busy.add(k); render();
+    try {
+      const porDoc = new Map();
+      for (const [docId, i] of g.refs) (porDoc.get(docId) || porDoc.set(docId, []).get(docId)).push(i);
+      for (const [docId, idxs] of porDoc) {
+        const d = mencoes.find(x => x._id === docId); if (!d) continue;
+        const itens = (d.itens || []).map((it, i) => {
+          if (!idxs.includes(i)) return it;
+          const n = Object.assign({}, it, { funcionario: f.nome, funcao: f.funcao || null, associado_em: new Date().toISOString(), associado_na: "aba Avatar" });
+          delete n.a_confirmar; delete n.nome_provisorio;
+          return n;
+        });
+        await db.collection("mencoes").doc(docId).update({ itens, atualizado_em: new Date().toISOString() });
+      }
+      aviso("");
+    } catch (e) { aviso("Não foi possível salvar a associação. Tente de novo."); }
+    busy.delete(k); render();
+  }
+
+  function render() {
+    const sel = $("avatar-house"), cur = sel.value;
+    const ps = pessoas();
+    const casas = [...new Set(ps.map(p => p.casa))].sort();
+    sel.replaceChildren(el("option", { value: "", text: "Todas" }), ...casas.map(c => el("option", { value: c, text: c })));
+    if (cur && !casas.includes(cur)) sel.append(el("option", { value: cur, text: cur }));
+    sel.value = cur || "";
+    const house = sel.value, q = slug($("avatar-q").value);
+    const grid = $("avatar-grid"); grid.replaceChildren();
+    const vis = ps.filter(p => (!house || p.casa === house) && (!q || slug(p.nome).includes(q) || [...p.alias].some(a => slug(a).includes(q))))
+      .sort((a, b) => a.casa.localeCompare(b.casa) || (b.n > 0) - (a.n > 0) || b.n - a.n || a.nome.localeCompare(b.nome));
+    if (!vis.length) grid.append(el("p", { class: "obs", text: ps.length ? "Ninguém encontrado com esse filtro." : "Ainda não há equipe cadastrada." }));
+    let last = "";
+    for (const p of vis) {
+      if (!house && p.casa !== last) { grid.append(el("h3", { class: "av-house", text: p.casa })); last = p.casa; }
+      grid.append(card(p));
+    }
+    renderAssoc();
+  }
+
+  $("avatar-house").addEventListener("change", render);
+  $("avatar-q").addEventListener("input", render);
+  document.addEventListener("click", e => { if (confirmRemove && !e.target.closest(".av-actions")) { confirmRemove = ""; render(); } });
+
+  (async () => {
+    db = await claude.use("db");
+    if (!db) { $("avatar-grid").replaceChildren(el("p", { class: "obs", text: "Entre na sua conta do Claude para ver a equipe." })); return; }
+    try { assets = await claude.use("assets"); } catch (e) { assets = null; }
+    if (!assets) aviso("Só quem pode editar o Respofy consegue adicionar ou trocar fotos. Peça acesso de edição à Maria Isadora.");
+    const timer = setTimeout(() => { if (!Object.keys(funcs).length && !mencoes.length) $("avatar-grid").replaceChildren(el("p", { class: "obs", text: "Não foi possível carregar a equipe ainda." })); }, 10000);
+    db.collection("funcionarios").onSnapshot(snap => { clearTimeout(timer); funcs = {}; for (const s of snap.docs) funcs[s.id] = s.data() || {}; render(); }, () => {});
+    db.collection("mencoes").onSnapshot(snap => { mencoes = snap.docs.map(s => Object.assign({ _id: s.id }, s.data() || {})); render(); }, () => {});
+    db.collection("avatares").onSnapshot(snap => { avatares = {}; for (const s of snap.docs) avatares[s.id] = s.data() || {}; fotoMap(); render(); }, () => {});
+  })();
+})();
+</script>
+<script>
+// ---- Aba Estrelas (pódio por plataforma) e lista "Sem menção no período" da aba Equipe ----
+(() => {
+  const $ = id => document.getElementById(id);
+  const el = (tag, attrs, ...kids) => {
+    const n = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") n.className = v; else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) n.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids) if (c != null) n.append(c);
+    return n;
+  };
+  const COL = { "Bam Bam Café": "#a3243b", "Mamma Gorda": "#b4532a", "Mercearia Amauri": "#2f6b8f", "Mercearia Campos": "#4b7a33", "Nami Gastrobar": "#1f7a7a" };
+  const slug = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const ini = n => n.split(" ").map(x => x[0]).join("").slice(0, 2);
+  const num1 = n => Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const ddmm = id => { const [y, m, d] = String(id).split("-"); return d + "/" + m; };
+  const platOf = c => c && c.plataforma === "tripadvisor" ? "tripadvisor" : "google";
+  let funcs = {}, mencoes = [];
+
+  // ---------- Estrelas: pódio da equipe ----------
+  let avatares = {};
+  const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+  const mesLabel = m => { const [y, mm] = m.split("-"); return MESES[Number(mm) - 1] + " " + y; };
+  const isoDay = d => d.toISOString().slice(0, 10);
+  const nomeDe = it => it.funcionario || it.nome_provisorio || (() => { const n = String(it.nome_citado || "").replace(/["“”]/g, "").trim(); return !n || /sem nome|músico/i.test(n) ? "" : n; })();
+  function periodos() {
+    const meses = [...new Set(mencoes.map(d => d.mes).filter(Boolean))].sort().reverse();
+    const atual = isoDay(new Date()).slice(0, 7);
+    if (!meses.includes(atual)) meses.unshift(atual);
+    return [{ v: "d:90", t: "Últimos 90 dias" }, { v: "d:30", t: "Últimos 30 dias" }, { v: "d:7", t: "Últimos 7 dias" }];
+  }
+  function renderEstrelas() {
+    const ps = $("est-period"), cur = ps.value;
+    const ops = periodos();
+    ps.replaceChildren(...ops.map(o => el("option", { value: o.v, text: o.t })));
+    ps.value = ops.some(o => o.v === cur) ? cur : ops[0].v;
+    const per = ps.value, plat = $("est-plat").value;
+    const hs = $("est-house"), hcur = hs.value;
+    const casasAll = [...new Set([...Object.values(funcs).map(d => d.casa), ...mencoes.map(d => d.casa)])].filter(Boolean).sort();
+    hs.replaceChildren(el("option", { value: "", text: "Todas" }), ...casasAll.map(c => el("option", { value: c, text: c })));
+    if (hcur && !casasAll.includes(hcur)) hs.append(el("option", { value: hcur, text: hcur }));
+    hs.value = hcur || "";
+    const casa = hs.value;
+    const pOf = it => (it.plataforma === "tripadvisor" || it.origem === "tripadvisor") ? "tripadvisor" : "google";
+    let desde = "";
+    if (per.startsWith("d:")) { const d = new Date(); d.setDate(d.getDate() - Number(per.slice(2))); desde = isoDay(d); }
+    const funcao = {};
+    for (const d of Object.values(funcs)) for (const f of (d.funcionarios || [])) funcao[d.casa + "|" + f.nome] = f.funcao || "";
+    const tally = new Map(), pend = {};
+    for (const d of mencoes) {
+      if (casa && d.casa !== casa) continue;
+      if (per.startsWith("m:") && d.mes !== per.slice(2)) continue;
+      for (const it of (d.itens || [])) {
+        if (desde && String(it.data_aprox || "") < desde) continue;
+        if (plat && pOf(it) !== plat) continue;
+        const temLista = !!funcs[slug(d.casa)];
+        if (temLista && !it.funcionario) { const n = nomeDe(it); if (n && it.sentimento !== "negativo") (pend[d.casa] = pend[d.casa] || new Set()).add(n); continue; }
+        const nm = nomeDe(it); if (!nm) continue;
+        const k = d.casa + "|" + nm;
+        const r = tally.get(k) || { casa: d.casa, nome: nm, pos: 0, neg: 0, prov: !it.funcionario };
+        if (it.sentimento === "negativo") r.neg++; else r.pos++;
+        if (it.funcionario) r.prov = false;
+        tally.set(k, r);
+      }
+    }
+    const body = $("est-body"); body.replaceChildren();
+    const casas = casa ? [casa] : casasAll;
+    const avatarDe = (r, cls) => {
+      const a = avatares[slug(r.casa) + "__" + slug(r.nome)];
+      return a && a.foto ? el("img", { class: cls, src: "/_blob/" + a.foto, alt: "" })
+        : el("span", { class: cls, style: "background:" + (COL[r.casa] || "#444"), "aria-hidden": "true", text: String(r.nome).replace(/\(.*?\)/g, "").trim().split(/\s+/).map(x => x[0]).join("").slice(0, 2).toUpperCase() });
+    };
+    const grid = el("div", { class: casa ? "" : "est-grid" });
+    let algum = false;
+    for (const c of casas) {
+      const lista = [...tally.values()].filter(r => r.casa === c && r.pos > 0).sort((a, b) => b.pos - a.pos || a.neg - b.neg || a.nome.localeCompare(b.nome));
+      if (!lista.length && !casa && !(pend[c] && pend[c].size)) continue;
+      algum = true;
+      // posições por pontuação: quem empata divide o mesmo lugar (1º, 2º, 3º…)
+      const grupos = [];
+      for (const r of lista) { const g = grupos[grupos.length - 1]; if (g && g[0].pos === r.pos && g[0].neg === r.neg) g.push(r); else grupos.push([r]); }
+      const aviso = pend[c] && pend[c].size ? el("p", { class: "note", text: "Também elogiados, mas ainda sem ligação com a lista do RH: " + [...pend[c]].join(", ") + "." }) : null;
+      const card = el("section", { class: "est-card" }, el("h2", { text: c }));
+      if (!lista.length) { card.append(el("p", { class: "obs", text: "Ninguém da equipe cadastrada foi elogiado pelo nome neste período." }), aviso); grid.append(card); continue; }
+      const top = grupos.slice(0, 3);
+      const lugar = i => { const g = top[i], r = g[0];
+        if (g.length > 1) return el("div", { class: "pd p" + (i + 1) + " empate", title: "Empatados: " + g.map(x => x.nome).join(", ") },
+          el("span", { class: "av tie-av", "aria-hidden": "true", text: String(g.length) }),
+          el("span", { class: "nm", text: "Empate" }),
+          el("span", { class: "fn", text: g.length + " pessoas · veja na lista" }),
+          el("span", { class: "cit" }, String(r.pos), el("small", { text: r.pos === 1 ? "elogio cada" : "elogios cada" })),
+          el("div", { class: "step", "aria-label": (i + 1) + "º lugar, empate", text: (i + 1) + "º" }));
+        return el("div", { class: "pd p" + (i + 1) },
+        avatarDe(r, "av"),
+        el("span", { class: "nm", text: r.nome }),
+        el("span", { class: "fn", text: funcao[c + "|" + r.nome] || "" }),
+        el("span", { class: "cit" }, String(r.pos), el("small", { text: r.pos === 1 ? "elogio" : "elogios" })),
+        r.neg ? el("span", { class: "dl delta-down", text: r.neg + (r.neg === 1 ? " crítica" : " críticas") }) : null,
+        el("div", { class: "step", "aria-label": (i + 1) + "º lugar", text: (i + 1) + "º" })); };
+      const order = top.length === 3 ? [1, 0, 2] : top.length === 2 ? [1, 0] : [0];
+      card.append(el("div", { class: "podio", style: top.length < 3 ? "grid-template-columns:repeat(" + top.length + ",1fr)" : "" }, ...order.map(lugar)));
+      // lista embaixo: primeiro os empatados de cada lugar do pódio, depois do 4º lugar em diante
+      const linhas = [];
+      top.forEach((g, i) => { if (g.length > 1) g.forEach(r => linhas.push([i + 1, r, true])); });
+      const resto = linhas;
+      if (resto.length) {
+        const ul = el("ol", { class: "pod-rest" });
+        for (const [lg, r, emp] of resto) ul.append(el("li", { class: lg <= 3 ? "lug" + lg : null },
+          el("span", { class: "pos", text: lg + "º" }),
+          avatarDe(r, "mono"),
+          el("span", { class: "grow" }, el("div", { class: "name", text: r.nome }), el("div", { class: "role", text: (funcao[c + "|" + r.nome] || "") + (emp ? (funcao[c + "|" + r.nome] ? " · " : "") + "empate no " + lg + "º lugar" : "") })),
+          el("span", { class: "nt", text: r.pos + (r.pos === 1 ? " elogio" : " elogios") + (r.neg ? " · " + r.neg + "✕" : "") })));
+        card.append(ul);
+      }
+      if (aviso) card.append(aviso);
+      grid.append(card);
+    }
+    if (!algum) body.append(el("p", { class: "obs", text: "Ninguém foi elogiado pelo nome neste período." })); else body.append(grid);
+    $("est-note").textContent = "Conta cada avaliação que elogia a pessoa pelo nome. Em caso de empate, fica na frente quem tem menos críticas. Só entram pessoas da lista do RH; nomes citados que ainda não foram ligados a alguém da lista aparecem no rodapé de cada casa.";
+  }
+  ["est-period", "est-plat", "est-house"].forEach(id => $(id).addEventListener("change", renderEstrelas));
+
+  // ---------- Sem menção no período (aba Equipe) ----------
+  function renderZero() {
+    const box = $("zero-list"); if (!box) return;
+    box.replaceChildren();
+    const mes = ($("month-tabs") || {}).value || "";
+    const casaSel = ($("staff-house") || {}).value || "";
+    const plat = ($("staff-plat") || {}).value || "";
+    const pOf = it => (it.plataforma === "tripadvisor" || it.origem === "tripadvisor") ? "tripadvisor" : "google";
+    const citados = new Set();
+    for (const d of mencoes) if (d.mes === mes) for (const it of (d.itens || [])) if (it.funcionario && (!plat || pOf(it) === plat)) citados.add(d.casa + "|" + it.funcionario);
+    const casas = Object.values(funcs).filter(d => !casaSel || d.casa === casaSel).sort((a, b) => a.casa.localeCompare(b.casa));
+    if (!mes || !casas.length) { box.append(el("p", { class: "obs", text: casaSel ? "Essa casa ainda não tem lista do RH." : "Sem dados para este mês." })); $("zero-sub").textContent = ""; const kz = $("kpi-zero"); if (kz) kz.textContent = "–"; return; }
+    let tot = 0, totAll = 0;
+    for (const d of casas) {
+      const lista = (d.funcionarios || []);
+      const zero = lista.filter(f => !citados.has(d.casa + "|" + f.nome)).sort((a, b) => a.nome.localeCompare(b.nome));
+      tot += zero.length; totAll += lista.length;
+      const det = el("details", { class: "zero-house" }, el("summary", null, d.casa + " ", el("span", { text: "· " + zero.length + " de " + lista.length + " sem menção" })),
+        zero.length ? el("div", { class: "chips" }, ...zero.map(f => el("span", { class: "chip", title: f.nome_completo || f.nome }, f.nome, f.funcao ? el("small", { text: f.funcao }) : null)))
+          : el("p", { class: "obs", text: "Todos foram citados neste mês." }));
+      if (casaSel || casas.length === 1) det.open = true;
+      box.append(det);
+    }
+    $("zero-sub").textContent = tot + " de " + totAll + " pessoas";
+    const kz = $("kpi-zero"); if (kz) kz.textContent = String(tot);
+  }
+  window.__zeroRender = renderZero;
+
+  (async () => {
+    const db = await claude.use("db");
+    if (!db) return;
+    const timer = setTimeout(() => { if (!mencoes.length) $("est-body").replaceChildren(el("p", { class: "obs", text: "Não foi possível carregar as menções ainda." })); }, 10000);
+    db.collection("funcionarios").onSnapshot(snap => { funcs = {}; for (const s of snap.docs) funcs[s.id] = s.data() || {}; renderZero(); renderEstrelas(); }, () => {});
+    db.collection("mencoes").onSnapshot(snap => { clearTimeout(timer); mencoes = snap.docs.map(s => s.data() || {}); renderZero(); renderEstrelas(); }, () => {});
+    db.collection("avatares").onSnapshot(snap => { avatares = {}; for (const s of snap.docs) avatares[s.id] = s.data() || {}; renderEstrelas(); }, () => {});
+  })();
+})();
+</script>
+<script>
+// ---- Aba Relatório semanal (por casa) + PDF ----
+(() => {
+  const $ = id => document.getElementById(id);
+  const el = (tag, attrs, ...kids) => {
+    const n = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") n.className = v; else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) n.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids) if (c != null) n.append(c);
+    return n;
+  };
+  const COL = { "Bam Bam Café": "#a3243b", "Mamma Gorda": "#b4532a", "Mercearia Amauri": "#2f6b8f", "Mercearia Campos": "#4b7a33", "Nami Gastrobar": "#1f7a7a" };
+  const TEMAS = { comida: "comida", porcao_preco: "preço e porção", taxa: "taxa e couvert", demora: "demora", atendimento: "atendimento", ambiente: "ambiente", outro: "outros" };
+  const slug = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const isoDay = d => { const x = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return x.toISOString().slice(0, 10); };
+  const ddmm = iso => { const [y, m, d] = String(iso).split("-"); return d + "/" + m; };
+  const num1 = n => Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const platOf = x => x && (x.plataforma === "tripadvisor" || x.origem === "tripadvisor") ? "tripadvisor" : "google";
+  let aval = [], resp = [], menc = [], snaps = [], funcs = {}, avat = {}, ultimo = null;
+
+  function semanas() {
+    const hoje = new Date();
+    return [7, 30, 90].map(n => ({ v: isoDay(new Date(hoje.getTime() - (n - 1) * 864e5)) + "|" + isoDay(hoje), t: "Últimos " + n + " dias", n }));
+  }
+  const rotulo = () => { const o = $("rel-week").selectedOptions[0]; return o ? o.textContent.toLowerCase() : "período"; };
+
+  function dados() {
+    const [ini, fim] = $("rel-week").value.split("|");
+    const casaSel = $("rel-house").value;
+    const ord = [...snaps].sort((a, b) => a.id.localeCompare(b.id));
+    const snapAte = d => [...ord].reverse().find(s => s.id <= d);
+    const antes = [...ord].reverse().find(s => s.id < ini);
+    const atual = snapAte(fim) || ord[ord.length - 1];
+    const notaDe = (s, casa, plat) => { const c = s && (s.casas || []).find(x => x.casa === casa && platOf(x) === plat); return c && c.nota != null ? { nota: Number(c.nota), total: Number(c.total) || 0 } : null; };
+    const casas = [...new Set([...aval.map(a => a.casa), ...Object.values(funcs).map(f => f.casa), ...((atual && atual.casas) || []).map(c => c.casa)])].filter(Boolean).sort()
+      .filter(c => !casaSel || c === casaSel);
+    const noPeriodo = d => d && d >= ini && d <= fim;
+    const out = casas.map(casa => {
+      const av = aval.filter(a => a.casa === casa && noPeriodo(String(a.data_aprox || "")));
+      const media = av.length ? av.reduce((s, a) => s + Number(a.estrelas || 0), 0) / av.length : null;
+      const crit = av.filter(a => Number(a.estrelas) > 0 && Number(a.estrelas) <= 3).sort((a, b) => Number(a.estrelas) - Number(b.estrelas));
+      const temas = {}; for (const a of crit) for (const t of (a.temas || [])) temas[t] = (temas[t] || 0) + 1;
+      const rs = resp.filter(r => r.casa === casa);
+      const pend = rs.filter(r => r.status === "aguardando");
+      const publ = rs.filter(r => r.status === "publicada" && noPeriodo(String(r.publicado_em || "").slice(0, 10)));
+      const temLista = !!funcs[slug(casa)];
+      const tally = {}; let negAt = [];
+      for (const d of menc) if (d.casa === casa) for (const it of (d.itens || [])) {
+        if (!noPeriodo(String(it.data_aprox || ""))) continue;
+        if (it.sentimento === "negativo") { negAt.push(it); continue; }
+        const nm = it.funcionario || (!temLista && it.nome_provisorio) || ""; if (!nm) continue;
+        tally[nm] = (tally[nm] || 0) + 1;
+      }
+      // 1º, 2º e 3º lugar com todos os empatados (quem tem o mesmo número divide o lugar)
+      const ordem = Object.entries(tally).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      const top = []; let lugar = 0, ant = null;
+      for (const [n, q] of ordem) { if (q !== ant) { lugar++; ant = q; } if (lugar > 3) break; top.push([n, q, lugar]); }
+      const notas = ["google", "tripadvisor"].map(p => { const n = notaDe(atual, casa, p), a = notaDe(antes, casa, p); return { p, n, d: n && a ? n.nota - a.nota : null }; });
+      return { casa, av, media, crit, temas, pend, pendCrit: pend.filter(r => r.critica), publ, top, negAt, notas,
+        g: av.filter(a => platOf(a) === "google").length, t: av.filter(a => platOf(a) === "tripadvisor").length };
+    });
+    return { ini, fim, casas: out, atualId: atual && atual.id };
+  }
+
+  function render() {
+    const ws = $("rel-week"), cur = ws.value, ops = semanas();
+    ws.replaceChildren(...ops.map(o => el("option", { value: o.v, text: o.t })));
+    ws.value = ops.some(o => o.v === cur) ? cur : ops[0].v;
+    const hs = $("rel-house"), hc = hs.value;
+    const todas = [...new Set([...aval.map(a => a.casa), ...Object.values(funcs).map(f => f.casa)])].filter(Boolean).sort();
+    hs.replaceChildren(el("option", { value: "", text: "Todas" }), ...todas.map(c => el("option", { value: c, text: c })));
+    if (hc && !todas.includes(hc)) hs.append(el("option", { value: hc, text: hc }));
+    hs.value = hc || "";
+    const D = dados(); ultimo = D;
+    const body = $("rel-body"); body.replaceChildren();
+    if (!D.casas.length) { body.append(el("p", { class: "obs", text: "Sem dados para este período." })); return; }
+    for (const c of D.casas) {
+      const stat = (b, t, extra) => el("div", { class: "rel-stat" }, el("b", { text: b }), el("span", { text: t }), extra || null);
+      const dl = d => d == null ? null : Math.abs(d) < 0.05 ? el("span", { class: "dl delta-flat", text: "= no período" }) : el("span", { class: "dl " + (d > 0 ? "delta-up" : "delta-down"), text: (d > 0 ? "▲ " : "▼ ") + num1(Math.abs(d)) + " no período" });
+      const stats = el("div", { class: "rel-stats" });
+      const per = rotulo();
+      const split = lista => { const g = lista.filter(a => platOf(a) === "google").length, t = lista.length - g;
+        return el("span", { class: "rel-split" }, el("i", { class: "pg", text: "Google " + g }), el("i", { class: "pt", text: "Trip " + t })); };
+      for (const n of c.notas) stats.append(n.n
+        ? stat(num1(n.n.nota) + "★", "nota oficial " + (n.p === "google" ? "Google" : "Tripadvisor") + " · " + n.n.total.toLocaleString("pt-BR") + " avaliações", dl(n.d))
+        : stat("–", "nota oficial " + (n.p === "google" ? "Google" : "Tripadvisor") + " · sem nota"));
+      stats.append(
+        stat(c.media == null ? "–" : num1(c.media) + "★", "média do período · " + per),
+        stat(String(c.av.length), "avaliações do período · " + per, split(c.av)),
+        stat(String(c.av.filter(a => Number(a.estrelas) >= 4).length), "positivas (4 e 5★)", split(c.av.filter(a => Number(a.estrelas) >= 4))),
+        stat(String(c.crit.length), "críticas (1 a 3★)", split(c.crit)),
+        stat(String(c.publ.length), c.publ.length === 1 ? "resposta publicada" : "respostas publicadas"),
+        stat(String(c.pend.length), "aguardando aprovação"));
+      const colCrit = el("div", null, el("h3", { text: "Críticas do período" }),
+        c.crit.length ? el("ul", null, ...c.crit.slice(0, 4).map(a => el("li", { class: "rel-crit" },
+          el("div", null, el("span", { class: "rel-plat " + (platOf(a) === "tripadvisor" ? "pt" : "pg"), text: platOf(a) === "tripadvisor" ? "Tripadvisor" : "Google" }),
+            document.createTextNode(a.estrelas + "★ · " + (a.autor || "") + " · " + ddmm(a.data_aprox) + (a.hora_aprox ? " por volta das " + a.hora_aprox : "") + (a.respondida ? " · respondida" : ""))),
+          a.texto ? el("div", { class: "q", text: "“" + String(a.texto).slice(0, 180) + (String(a.texto).length > 180 ? "…" : "") + "”" }) : null)))
+          : el("p", { class: "obs", text: "Nenhuma crítica no período." }),
+        c.crit.length > 4 ? el("p", { class: "obs", text: "e mais " + (c.crit.length - 4) + " na aba Reputação" }) : null,
+        Object.keys(c.temas).length ? el("div", { class: "rel-temas" }, el("span", { class: "rel-temas-t", text: "Assuntos das críticas" }),
+          el("div", { class: "rel-chips" }, ...Object.entries(c.temas).sort((a, b) => b[1] - a[1]).map(([t, n]) => el("span", { class: "rel-chip" }, el("b", { text: String(n) }), TEMAS[t] || t)))) : null);
+      const colEq = el("div", null, el("h3", { text: "Equipe mais elogiada" }),
+        c.top.length ? el("ol", { class: "rel-top" }, ...c.top.map(([n, q, lg]) => { const i = lg - 1;
+          const f = ((funcs[slug(c.casa)] || {}).funcionarios || []).find(x => x.nome === n);
+          const a = avat[slug(c.casa) + "__" + slug(n)];
+          const pic = a && a.foto ? el("img", { class: "rt-av", src: "/_blob/" + a.foto, alt: "" })
+            : el("span", { class: "rt-av", style: "background:" + (COL[c.casa] || "#444"), "aria-hidden": "true", text: String(n).replace(/\(.*?\)/g, "").trim().split(/\s+/).map(x => x[0]).join("").slice(0, 2).toUpperCase() });
+          return el("li", { class: "rt" + (i + 1) },
+            el("span", { class: "rt-pos", text: lg + "º" }), pic,
+            el("span", { class: "rt-txt" }, el("span", { class: "rt-nm", text: n }), f && f.funcao ? el("span", { class: "rt-fn", text: f.funcao }) : null),
+            el("span", { class: "rt-q" }, el("b", { text: String(q) }), q === 1 ? " elogio" : " elogios"));
+        })) : el("p", { class: "obs", text: "Ninguém da equipe foi citado pelo nome." }));
+      body.append(el("section", { class: "rel-house" },
+        el("div", { class: "rel-head" }, el("span", { class: "mono", style: "background:" + (COL[c.casa] || "#444"), "aria-hidden": "true", text: c.casa.split(" ").map(x => x[0]).join("").slice(0, 2) }), el("h2", { text: c.casa })),
+        stats, el("div", { class: "rel-cols" }, colCrit, colEq)));
+    }
+    $("rel-note").textContent = "Notas do Google e do Tripadvisor registradas pela rodada diária" + (D.atualId ? " (última em " + ddmm(D.atualId) + ")" : "") + ". Avaliações antigas da carga inicial têm data aproximada por semana.";
+  }
+
+  // ---------- PDF ----------
+  let jsPDFp = null;
+  const loadPdf = () => jsPDFp || (jsPDFp = new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"; sc.onload = () => res(window.jspdf.jsPDF); sc.onerror = rej; document.head.append(sc); }));
+  const latin = t => String(t || "").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[–—]/g, "-").replace(/…/g, "...").replace(/★/g, "").replace(/[▲]/g, "+").replace(/[▼]/g, "-").replace(/[^\x20-\x7E -ÿ]/g, "").trim();
+  function msg(t) { const m = $("rel-msg"); m.textContent = t || ""; m.hidden = !t; }
+  let h2cP = null;
+  const loadH2c = () => h2cP || (h2cP = new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"; sc.onload = () => res(window.html2canvas); sc.onerror = rej; document.head.append(sc); }));
+  // PDF com o mesmo visual do aplicativo: cada bloco da tela vira uma imagem nítida dentro de páginas A4 escuras
+  async function gerarPdf() {
+    const btn = $("rel-pdf"); btn.disabled = true; msg("Gerando o PDF…");
+    let stage = null;
+    try {
+      const downloads = await claude.use("downloads");
+      if (!downloads) { msg("Baixar arquivos não está disponível nesta visualização."); return; }
+      const [jsPDF, h2c] = await Promise.all([loadPdf(), loadH2c()]);
+      const D = ultimo || dados();
+      const casas = [...document.querySelectorAll("#rel-body .rel-house")];
+      if (!casas.length) { msg("Não há dados no período para gerar o PDF."); return; }
+      // palco fora da tela, com a largura de leitura do app
+      stage = el("div", { style: "position:fixed;left:-12000px;top:0;width:820px;background:#121212;color:#fff;padding:0;font-family:var(--body)" });
+      const casaSel = $("rel-house").value;
+      const head = el("div", { style: "padding:28px 28px 22px;background:linear-gradient(180deg,#3a3a3a 0%,#262626 45%,#121212 100%);border-radius:10px" },
+        el("div", { style: "display:flex;align-items:center;gap:10px;font:800 22px/1 var(--display);letter-spacing:-.02em;margin-bottom:18px" },
+          (() => { const t = document.createElement("template"); t.innerHTML = '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#2ee59d"/><path d="M9 11.5h14v8H14l-5 4z" fill="#04120b"/><path d="M12.5 14.5h7M12.5 17h4.5" stroke="#2ee59d" stroke-width="1.6" stroke-linecap="round"/></svg>'; return t.content.firstChild; })(),
+          document.createTextNode("Respofy")),
+        el("div", { style: "font-size:14px;font-weight:700;color:#b3b3b3" }, "Google e Tripadvisor"),
+        el("div", { style: "font:800 44px/1.05 var(--display);letter-spacing:-.03em;margin:6px 0 8px" }, "Relatório"),
+        el("div", { style: "color:#b3b3b3;font-size:15px" }, rotulo().replace(/^./, c => c.toUpperCase()) + " · " + ddmm(D.ini) + " a " + ddmm(D.fim) + (casaSel ? " · " + casaSel : " · todas as casas") + " · gerado em " + new Date().toLocaleDateString("pt-BR")));
+      stage.append(head);
+      const clones = casas.map(c => { const k = c.cloneNode(true); k.style.margin = "0"; return k; });
+      const wrap = el("div", { style: "display:flex;flex-direction:column;gap:16px;padding-top:16px" }, ...clones);
+      stage.append(wrap); document.body.append(stage);
+      try { await document.fonts.ready; } catch (e) {}
+      await new Promise(r => setTimeout(r, 150));
+      const shot = node => h2c(node, { backgroundColor: "#121212", scale: 2, useCORS: true, logging: false });
+      const imgs = [await shot(head)];
+      for (const k of clones) imgs.push(await shot(k));
+      const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
+      const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 24, FOOT = 26;
+      const fundo = () => { doc.setFillColor(18, 18, 18); doc.rect(0, 0, W, H, "F"); };
+      fundo(); let y = M;
+      for (const cv of imgs) {
+        let w = W - 2 * M, h = cv.height * w / cv.width;
+        const maxH = H - 2 * M - FOOT;
+        if (h > maxH) { w = w * maxH / h; h = maxH; }
+        if (y + h > H - M - FOOT) { doc.addPage(); fundo(); y = M; }
+        doc.addImage(cv.toDataURL("image/jpeg", 0.92), "JPEG", (W - w) / 2, y, w, h);
+        y += h + 12;
+      }
+      const n = doc.getNumberOfPages();
+      for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(140, 140, 140); doc.text("Respofy · Grupo RPE · página " + i + " de " + n, M, H - 14); }
+      msg("");
+      await downloads.save({ filename: "respofy-relatorio-" + D.ini + "-a-" + D.fim + ".pdf", data: doc.output("blob") });
+    } catch (e) {
+      const c = e && e.code;
+      msg(c === "declined" ? "" : c === "rate_limited" ? "Aguarde um instante e tente de novo." : "Não foi possível gerar o PDF agora.");
+    } finally { if (stage) stage.remove(); btn.disabled = false; }
+  }
+  $("rel-pdf").addEventListener("click", gerarPdf);
+  $("rel-week").addEventListener("change", render);
+  $("rel-house").addEventListener("change", render);
+
+  (async () => {
+    const db = await claude.use("db");
+    if (!db) { $("rel-body").replaceChildren(el("p", { class: "obs", text: "Entre na sua conta do Claude para ver o relatório." })); return; }
+    const timer = setTimeout(() => { if (!aval.length) $("rel-body").replaceChildren(el("p", { class: "obs", text: "Não foi possível carregar os dados ainda." })); }, 10000);
+    db.collection("avaliacoes").onSnapshot(s => { clearTimeout(timer); aval = s.docs.map(d => d.data() || {}); render(); }, () => {});
+    db.collection("respostas").onSnapshot(s => { resp = s.docs.map(d => d.data() || {}); render(); }, () => {});
+    db.collection("mencoes").onSnapshot(s => { menc = s.docs.map(d => d.data() || {}); render(); }, () => {});
+    db.collection("reputacao").onSnapshot(s => { snaps = s.docs.map(d => Object.assign({ id: d.id }, d.data() || {})); render(); }, () => {});
+    db.collection("funcionarios").onSnapshot(s => { funcs = {}; for (const d of s.docs) funcs[d.id] = d.data() || {}; render(); }, () => {});
+    db.collection("avatares").onSnapshot(s => { avat = {}; for (const d of s.docs) avat[d.id] = d.data() || {}; render(); }, () => {});
+  })();
+})();
+</script>
+<script>
+// ---- Seletor de casa no topo (estilo conta logada) ----
+(() => {
+  const $ = id => document.getElementById(id);
+  const COL = { "Bam Bam Café": "#a3243b", "Mamma Gorda": "#b4532a", "Mercearia Amauri": "#2f6b8f", "Mercearia Campos": "#4b7a33", "Nami Gastrobar": "#1f7a7a" };
+  const btn = $("acct-btn"), menu = $("acct-menu");
+  const abrir = v => { menu.hidden = !v; btn.setAttribute("aria-expanded", String(v)); };
+  btn.addEventListener("click", e => { e.stopPropagation(); abrir(menu.hidden); });
+  document.addEventListener("click", e => { if (!menu.hidden && !e.target.closest(".acct")) abrir(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") abrir(false); });
+  menu.addEventListener("click", e => { if (e.target.closest("button")) setTimeout(() => abrir(false), 0); });
+  $("acct-all").addEventListener("click", () => window.__setConta(""));
+  // a casa escolhida aqui vale como "conta": todas as abas mostram só ela e os filtros de casa somem
+  window.__conta = "";
+  window.__setConta = casa => {
+    window.__conta = casa || "";
+    document.body.classList.toggle("conta-casa", !!window.__conta);
+    if (window.__setCasa) window.__setCasa(window.__conta);
+    // força o redesenho das abas que listam casas lado a lado
+    ["house-filter", "rep-house"].forEach(id => { const s = $(id); if (s) s.dispatchEvent(new Event("change")); });
+    window.__acctSync();
+  };
+  window.__acctSync = () => {
+    const casa = window.__conta || "";
+    const m = $("acct-mono");
+    m.textContent = casa ? casa.split(" ").map(x => x[0]).join("").slice(0, 2) : "RPE";
+    m.classList.toggle("rpe", !casa);
+    m.style.background = casa ? (COL[casa] || "#444") : "";
+    $("acct-name").textContent = casa || "Todas as casas";
+    $("acct-all").setAttribute("aria-pressed", String(!casa));
+  };
+  ["house-filter", "staff-house", "rep-house", "avatar-house", "est-house", "rel-house"].forEach(id => { const s = $(id); if (s) s.addEventListener("change", () => setTimeout(window.__acctSync, 0)); });
+  window.__acctSync();
+})();
+</script>
+<script>
+// ---- Quem está usando: nome, e-mail e permissão + "Sair" ----
+(() => {
+  const $ = id => document.getElementById(id);
+  const el = (tag, attrs, ...kids) => { const n = document.createElement(tag); if (attrs) for (const [k, v] of Object.entries(attrs)) { if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else if (v != null && v !== false) n.setAttribute(k, v); } for (const c of kids) if (c != null) n.append(c); return n; };
+  const OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/></svg>';
+  const KEY = "respofy-saiu";
+  function travar() {
+    if ($("lock")) return;
+    document.body.append(el("div", { class: "lock", id: "lock", role: "dialog", "aria-label": "Você saiu do Respofy" },
+      el("div", { class: "lock-box" },
+        (() => { const t = document.createElement("template"); t.innerHTML = '<svg viewBox="0 0 32 32" width="56" height="56" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#2ee59d"/><path d="M9 11.5h14v8H14l-5 4z" fill="#04120b"/><path d="M12.5 14.5h7M12.5 17h4.5" stroke="#2ee59d" stroke-width="1.6" stroke-linecap="round"/></svg>'; return t.content.firstChild; })(),
+        el("h2", { text: "Você saiu do Respofy" }),
+        el("p", { text: "Os dados ficam ocultos nesta tela até você entrar de novo." }),
+        el("button", { type: "button", onclick: () => { try { localStorage.removeItem(KEY); } catch (e) {} $("lock").remove(); } }, "Entrar novamente"))));
+  }
+  function sair() { try { localStorage.setItem(KEY, "1"); } catch (e) {} travar(); }
+  try { if (localStorage.getItem(KEY) === "1") travar(); } catch (e) {}
+  (async () => {
+    const user = await claude.use("user");
+    if (!user) return;
+    let me = null; try { me = await user.me(); } catch (e) {}
+    if (!me) return;
+    let papel = "Leitor";
+    if (me.isOwner) papel = "Proprietária(o)";
+    else if (me.canEdit) papel = "Editor";
+    else { let w = null; try { w = await user.can("data.write"); } catch (e) {} if (w) papel = "Colaborador · pode aprovar"; }
+    const montar = box => {
+      box.replaceChildren(
+        el("div", { class: "me-row" }, el("img", { src: me.avatarUrl, alt: "" }),
+          el("div", { class: "me-txt" }, el("span", { class: "me-nm", text: me.name || "Você" }), me.email ? el("span", { class: "me-em", text: me.email }) : null)),
+        el("span", { class: "me-role", text: papel }),
+        (() => { const b = el("button", { type: "button", class: "me-out", onclick: sair }); b.innerHTML = OUT; b.append("Sair"); return b; })());
+      box.hidden = false;
+    };
+    montar($("me-card")); montar($("me-card-m"));
+  })();
+})();
+</script>
+<script>
+// ---- Configurações: sugestões (todos enviam) e regras (só a proprietária vincula ou exclui) ----
+(() => {
+  const $ = id => document.getElementById(id);
+  const el = (tag, attrs, ...kids) => { const n = document.createElement(tag); if (attrs) for (const [k, v] of Object.entries(attrs)) { if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else if (v != null && v !== false) n.setAttribute(k, v === true ? "" : v); } for (const c of kids) if (c != null) n.append(c); return n; };
+  const CASAS = ["Bam Bam Café", "Mamma Gorda", "Mercearia Amauri", "Mercearia Campos", "Nami Gastrobar"];
+  const TIPO = { tom: "Tom de voz", dado: "Dados que faltam", outro: "Outra sugestão" };
+  const fmt = iso => { try { return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } };
+  let db = null, user = null, myId = null, dono = false, docs = {}, nomes = {}, busy = false;
+
+  const casaSel = $("cfg-casa");
+  casaSel.replaceChildren(el("option", { value: "", text: "Todas as casas" }), ...CASAS.map(c => el("option", { value: c, text: c })));
+  const msg = t => { $("cfg-msg").textContent = t || ""; };
+
+  async function salvarDoc(uid, itens) { await db.collection("sugestoes").doc(uid).set({ itens, atualizado_em: new Date().toISOString() }); }
+
+  $("cfg-enviar").addEventListener("click", async () => {
+    const texto = $("cfg-texto").value.trim();
+    if (!texto) { msg("Escreva a sugestão antes de enviar."); return; }
+    if (!db || !myId) { msg("Entre na sua conta do Claude para enviar."); return; }
+    if (busy) return; busy = true; $("cfg-enviar").disabled = true; msg("Enviando…");
+    try {
+      const atual = (docs[myId] && docs[myId].itens) || [];
+      const item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), casa: casaSel.value, tipo: $("cfg-tipo").value, texto, criado_em: new Date().toISOString(), status: "pendente" };
+      await salvarDoc(myId, [...atual, item]);
+      $("cfg-texto").value = ""; msg("Sugestão enviada. Obrigado!");
+    } catch (e) { msg(e && e.code === "invalid_argument" || (e && e.code === "permission_denied") ? "Você pode ver esta página, mas não enviar sugestões. Peça acesso à Maria Isadora." : "Não foi possível enviar agora. Tente de novo."); }
+    busy = false; $("cfg-enviar").disabled = false;
+  });
+
+  async function mudar(uid, id, fn) {
+    const itens = ((docs[uid] && docs[uid].itens) || []).map(x => ({ ...x }));
+    const k = itens.findIndex(x => x.id === id); if (k < 0) return;
+    const novo = fn(itens[k]);
+    if (novo === null) itens.splice(k, 1); else itens[k] = novo;
+    try { await salvarDoc(uid, itens); } catch (e) { msg("Só a proprietária pode vincular ou excluir sugestões."); }
+  }
+
+  function card(it, uid) {
+    const quem = uid === myId ? "você" : (nomes[uid] || "alguém da equipe");
+    const box = el("div", { class: "cfg-item" },
+      el("div", { class: "cfg-top" },
+        el("span", { class: "pill p-neutral", text: it.casa || "Todas as casas" }),
+        el("span", { class: "pill " + (it.tipo === "tom" ? "p-info" : it.tipo === "dado" ? "p-wait" : "p-neutral"), text: TIPO[it.tipo] || "Sugestão" }),
+        it.status === "vinculada" ? el("span", { class: "pill p-ok", text: "Regra ativa" }) : null,
+        el("span", { class: "who", text: quem + " · " + fmt(it.criado_em) + (it.vinculada_em ? " · vinculada em " + fmt(it.vinculada_em) : "") })),
+      el("p", { text: it.texto }));
+    if (dono) {
+      const b = el("div", { class: "cfg-btns" });
+      if (it.status === "vinculada") b.append(el("button", { type: "button", class: "neu", onclick: () => mudar(uid, it.id, x => { const y = { ...x, status: "pendente" }; delete y.vinculada_em; return y; }) }, "Desvincular"));
+      else b.append(el("button", { type: "button", class: "ok", onclick: () => mudar(uid, it.id, x => ({ ...x, status: "vinculada", vinculada_em: new Date().toISOString() })) }, "Vincular"));
+      let conf = false;
+      const del = el("button", { type: "button", class: "del", onclick: () => { if (!conf) { conf = true; del.textContent = "Confirmar exclusão"; return; } mudar(uid, it.id, () => null); } }, "Excluir");
+      b.append(del); box.append(b);
+    } else if (uid === myId && it.status !== "vinculada") {
+      box.append(el("div", { class: "cfg-btns" }, el("button", { type: "button", class: "neu", onclick: () => mudar(uid, it.id, () => null) }, "Retirar minha sugestão")));
+    }
+    return box;
+  }
+
+  function render() {
+    const conta = window.__conta || "";
+    if (conta && casaSel.value !== conta) casaSel.value = conta;
+    const todos = [];
+    for (const [uid, d] of Object.entries(docs)) for (const it of (d.itens || [])) if (!conta || !it.casa || it.casa === conta) todos.push([uid, it]);
+    todos.sort((a, b) => String(b[1].criado_em).localeCompare(String(a[1].criado_em)));
+    const regras = todos.filter(([, it]) => it.status === "vinculada"), pend = todos.filter(([, it]) => it.status !== "vinculada");
+    const rb = $("cfg-regras"); rb.replaceChildren();
+    $("cfg-reg-sub").textContent = regras.length ? regras.length + (regras.length === 1 ? " regra" : " regras") : "";
+    if (!regras.length) rb.append(el("p", { class: "obs", text: "Nenhuma regra vinculada ainda." }));
+    const grupos = {}; for (const r of regras) (grupos[r[1].casa || "Todas as casas"] = grupos[r[1].casa || "Todas as casas"] || []).push(r);
+    for (const g of Object.keys(grupos).sort((a, b) => (a === "Todas as casas" ? -1 : b === "Todas as casas" ? 1 : a.localeCompare(b)))) {
+      rb.append(el("div", { class: "cfg-casa-h", text: g }), ...grupos[g].map(([uid, it]) => card(it, uid)));
+    }
+    const pb = $("cfg-pend"); pb.replaceChildren();
+    $("cfg-pend-sub").textContent = pend.length ? pend.length + " aguardando" : "";
+    if (!pend.length) pb.append(el("p", { class: "obs", text: dono ? "Nenhuma sugestão aguardando sua decisão." : "Nenhuma sugestão aguardando." }));
+    pend.forEach(([uid, it]) => pb.append(card(it, uid)));
+  }
+
+  async function resolverNomes() {
+    const ids = Object.keys(docs).filter(id => id !== myId && !nomes[id]);
+    if (!ids.length || !user || !user.profiles) return;
+    try { const ps = await user.profiles(ids); for (const id of ids) if (ps && ps[id]) nomes[id] = ps[id].name || ""; render(); } catch (e) {}
+  }
+
+  (async () => {
+    db = await claude.use("db");
+    if (!db) { $("cfg-regras").replaceChildren(el("p", { class: "obs", text: "Entre na sua conta do Claude para ver as regras." })); $("cfg-pend").replaceChildren(); return; }
+    user = await claude.use("user");
+    try { myId = user ? await user.id() : null; } catch (e) {}
+    try { dono = user ? await user.isOwner() : false; } catch (e) {}
+    db.collection("sugestoes").onSnapshot(snap => { docs = {}; for (const d of snap.docs) docs[d.id] = d.data() || {}; render(); resolverNomes(); }, () => { $("cfg-pend").replaceChildren(el("p", { class: "obs", text: "Não foi possível carregar as sugestões." })); });
+    ["house-filter"].forEach(id => { const s = $(id); if (s) s.addEventListener("change", () => setTimeout(render, 0)); });
+  })();
+})();
+</script>
+<script>
+// ---- Menu lateral: recolher no computador, gaveta no celular ----
+(() => {
+  const $ = id => document.getElementById(id);
+  const app = $("app"), tg = $("side-toggle"), mb = $("menu-btn"), bd = $("side-backdrop");
+  const KEY = "respofy-menu-recolhido";
+  const recolher = v => {
+    app.classList.toggle("colapsado", v);
+    tg.setAttribute("aria-label", v ? "Abrir o menu" : "Recolher o menu"); tg.title = tg.getAttribute("aria-label");
+    try { localStorage.setItem(KEY, v ? "1" : "0"); } catch (e) {}
+  };
+  try { if (localStorage.getItem(KEY) === "1") recolher(true); } catch (e) {}
+  const celular = () => matchMedia("(max-width:860px)").matches;
+  tg.addEventListener("click", () => { if (celular()) { gaveta(false); return; } recolher(!app.classList.contains("colapsado")); });
+  // nomes aparecem como dica quando o menu está recolhido
+  document.querySelectorAll(".nav a").forEach(a => { const l = a.querySelector(".lbl"); if (l) a.title = l.textContent; });
+  function gaveta(v) { document.body.classList.toggle("menu-open", v); bd.hidden = !v; mb.setAttribute("aria-expanded", String(v)); if (celular()) { tg.setAttribute("aria-label", "Fechar o menu"); tg.title = "Fechar o menu"; } }
+  mb.addEventListener("click", () => gaveta(true));
+  bd.addEventListener("click", () => gaveta(false));
+  document.addEventListener("keydown", e => { if (e.key === "Escape") gaveta(false); });
+  document.querySelectorAll(".nav a").forEach(a => a.addEventListener("click", () => gaveta(false)));
+  matchMedia("(min-width:861px)").addEventListener("change", e => { if (e.matches) gaveta(false); });
+})();
+</script>
+
+</body>
+</html>
